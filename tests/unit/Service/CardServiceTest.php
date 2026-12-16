@@ -1010,8 +1010,73 @@ class CardServiceTest extends TestCase {
 		$this->assertEquals([44, 43], $result->getDependentCards());
 	}
 
-	public function testAssignDependentCardPermissionDenied() {
+	public function testFindByKeyResolvesCardWithMatchingBoardKey() {
 		$card = Card::fromParams([
+			'id' => 43,
+			'title' => 'Card title',
+			'stackId' => 234,
+		]);
+		$stack = Stack::fromParams([
+			'id' => 234,
+			'boardId' => 1337,
+		]);
+		$this->cardMapper->method('find')->willReturn($card);
+		$this->cardMapper->method('findBoardId')->with(43)->willReturn(1337);
+		$this->boardMapper->method('findByKey')->willReturnCallback(function (string $key) {
+			if ($key === 'QUEUE') {
+				$board = new Board();
+				$board->setId(1337);
+				$board->setKey('QUEUE');
+				return $board;
+			}
+			return null;
+		});
+		$this->stackMapper->method('find')->willReturn($stack);
+
+		$result = $this->cardService->findByKey('queue-43');
+		$this->assertNotNull($result);
+		$this->assertEquals(43, $result->getId());
+	}
+
+	public function testFindByKeyRejectsStaleBoardKey() {
+		// The board key was changed to OTHER, so QUEUE-43 no longer resolves
+		$card = Card::fromParams([
+			'id' => 43,
+			'title' => 'Card title',
+			'stackId' => 234,
+		]);
+		$this->cardMapper->method('find')->willReturn($card);
+		$this->cardMapper->method('findBoardId')->with(43)->willReturn(1337);
+		$this->boardMapper->method('findByKey')->willReturn(null);
+
+		$this->assertNull($this->cardService->findByKey('QUEUE-43'));
+	}
+
+	public function testFindByKeyRejectsCardFromOtherBoard() {
+		// Card 43 lives on board 99, not on the QUEUE board (1337)
+		$card = Card::fromParams([
+			'id' => 43,
+			'title' => 'Card title',
+			'stackId' => 234,
+		]);
+		$this->cardMapper->method('find')->willReturn($card);
+		$this->cardMapper->method('findBoardId')->with(43)->willReturn(99);
+		$this->boardMapper->method('findByKey')->willReturnCallback(function (string $key) {
+			$board = new Board();
+			$board->setId(1337);
+			$board->setKey($key);
+			return $board;
+		});
+
+		$this->assertNull($this->cardService->findByKey('QUEUE-43'));
+	}
+
+	public function testFindByKeyWithNonKeyTerm() {
+		$this->cardMapper->expects($this->never())->method('find');
+		$this->assertNull($this->cardService->findByKey('just a title'));
+	}
+
+	public function testAssignDependentCardPermissionDenied() {		$card = Card::fromParams([
 			'id' => 42,
 			'title' => 'Card title',
 			'stackId' => 234,

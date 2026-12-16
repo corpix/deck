@@ -23,12 +23,15 @@ use OCA\Deck\Event\CardCreatedEvent;
 use OCA\Deck\Event\CardDeletedEvent;
 use OCA\Deck\Event\CardUpdatedEvent;
 use OCA\Deck\Exceptions\ConflictException;
+use OCA\Deck\Model\BoardKey;
 use OCA\Deck\Model\CardDetails;
 use OCA\Deck\Model\OptionalNullableValue;
 use OCA\Deck\NoPermissionException;
 use OCA\Deck\Notification\NotificationHelper;
 use OCA\Deck\StatusException;
 use OCA\Deck\Validators\CardServiceValidator;
+use OCP\AppFramework\Db\DoesNotExistException;
+use OCP\AppFramework\Db\MultipleObjectsReturnedException;
 use OCP\Collaboration\Reference\IReferenceManager;
 use OCP\Comments\ICommentsManager;
 use OCP\EventDispatcher\IEventDispatcher;
@@ -170,6 +173,40 @@ class CardService {
 			});
 		}
 		$card->setAttachments($attachments);
+
+		return $card;
+	}
+
+	/**
+	 * Resolve a card by its full key like QUEUE-42. The number identifies the
+	 * card directly (primary key lookup); the key part is verified against the
+	 * owning board, so a stale key after a key change does not resolve.
+	 *
+	 * @return Card|null null when no card matches the key
+	 * @throws NoPermissionException when the user may not read the card
+	 * @throws BadRequestException
+	 */
+	public function findByKey(string $key): ?Card {
+		$cardId = BoardKey::cardIdFromKey($key);
+		$boardKey = BoardKey::boardKeyFromCardKey($key);
+		if ($cardId === null || $boardKey === null) {
+			return null;
+		}
+
+		try {
+			$card = $this->cardMapper->find($cardId);
+		} catch (DoesNotExistException|MultipleObjectsReturnedException) {
+			return null;
+		}
+
+		$boardId = $this->cardMapper->findBoardId($cardId);
+		$board = $this->boardMapper->findByKey($boardKey);
+		if ($board === null || $board->getId() !== $boardId) {
+			return null;
+		}
+
+		$this->permissionService->checkPermission($this->cardMapper, $cardId, Acl::PERMISSION_READ);
+		[$card] = $this->enrichCards([$card]);
 
 		return $card;
 	}

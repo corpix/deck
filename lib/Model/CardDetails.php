@@ -74,6 +74,20 @@ class CardDetails extends Card {
 
 		$array['boardId'] = $this->board->id;
 		$array['board'] = (new BoardSummary($this->board))->jsonSerialize();
+		$array['key'] = $this->getCardKey();
+	}
+
+	/**
+	 * The stable human readable card key like QUEUE-42, null when the board
+	 * has no key assigned.
+	 */
+	public function getCardKey(): ?string {
+		$boardKey = $this->board?->getKey() ?? $this->card->getRelatedBoard()?->getKey();
+		if ($boardKey === null) {
+			return null;
+		}
+
+		return BoardKey::cardKey($boardKey, $this->card->getId());
 	}
 
 	#[\Override]

@@ -196,7 +196,7 @@ export default {
 		searchHint() {
 			// Parameterised so translators never see the prefixes as translatable text
 			return t('deck', 'Supported prefixes: {prefixes}. Wrap phrases in double quotes.', {
-				prefixes: 'title:, description:, tag:, assigned:, list:, date:',
+				prefixes: 'title:, description:, tag:, assigned:, list:, date:, key:',
 			})
 		},
 

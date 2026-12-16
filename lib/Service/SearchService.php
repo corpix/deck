@@ -12,6 +12,8 @@ namespace OCA\Deck\Service;
 use OCA\Deck\Db\Board;
 use OCA\Deck\Db\Card;
 use OCA\Deck\Db\CardMapper;
+use OCA\Deck\Model\BoardKey;
+use OCA\Deck\NoPermissionException;
 use OCA\Deck\Search\CommentSearchResultEntry;
 use OCA\Deck\Search\FilterStringParser;
 use OCP\Comments\ICommentsManager;
@@ -38,6 +40,20 @@ class SearchService {
 			return $board->getId();
 		}, $boards);
 		$matchedCards = $this->cardMapper->search($boardIds, $this->filterStringParser->parse($term), $limit, $cursor);
+
+		// A NAME-N term resolves directly to a single card; prepend it when
+		// the key matches a card the user can read and it is not already part
+		// of the results
+		if ($cursor === null && BoardKey::isCardKey($term)) {
+			try {
+				$keyCard = $this->cardService->findByKey($term);
+			} catch (NoPermissionException) {
+				$keyCard = null;
+			}
+			if ($keyCard !== null && !in_array($keyCard->getId(), array_map(static fn (Card $card) => $card->getId(), $matchedCards), true)) {
+				array_unshift($matchedCards, $keyCard);
+			}
+		}
 
 		return $this->cardService->enrichCards($matchedCards);
 	}

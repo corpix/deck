@@ -171,9 +171,19 @@ export const useCardStore = defineStore('card', {
 								return assignment.participant.primaryKey.toLowerCase() === filterOutQuotes(query).toLowerCase()
 									|| assignment.participant.displayname.toLowerCase() === filterOutQuotes(query).toLowerCase()
 							}) !== -1
+						} else if (filter === 'key') {
+							if (isEmptyQuery) {
+								hasMatch = hasMatch && !!card.key
+								continue
+							}
+							hasMatch = hasMatch && !!card.key && card.key.toLowerCase().includes(filterOutQuotes(query).toLowerCase())
 						} else {
-							hasMatch = hasMatch && (card.title.toLowerCase().includes(filterOutQuotes(match).toLowerCase())
-								|| card.description.toLowerCase().includes(filterOutQuotes(match).toLowerCase()) || card.id === parseInt(filterOutQuotes(match)))
+							const plainTerm = filterOutQuotes(match)
+							// A NAME-N term matches the stable card key (case-insensitive)
+							const keyMatch = !!card.key && card.key.toLowerCase() === plainTerm.toLowerCase()
+							hasMatch = hasMatch && (card.title.toLowerCase().includes(plainTerm.toLowerCase())
+								|| card.description.toLowerCase().includes(plainTerm.toLowerCase()) || card.id === parseInt(plainTerm)
+								|| keyMatch)
 						}
 						if (!hasMatch) {
 							return false
