@@ -241,3 +241,54 @@ describe('board widget lifecycle', () => {
 		expect(board.localModal).toBe(9)
 	})
 })
+
+describe('hide empty stacks', () => {
+	const STACKS = [
+		{ id: 1, title: 'To do' },
+		{ id: 2, title: 'Doing' },
+		{ id: 3, title: 'Done' },
+	]
+
+	function context({ hideEmptyStacks = false, cards = [] } = {}) {
+		return {
+			board: { id: 7 },
+			stacksByBoard: () => STACKS,
+			configByKey: (key) => key === 'hideEmptyStacks' ? hideEmptyStacks : false,
+			cardsByStackGetter: (stackId) => cards.filter((card) => card.stackId === stackId),
+			// Chain the real computeds instead of stubbing them
+			get rawStacks() {
+				return Board.computed.rawStacks.call(this)
+			},
+			get hideEmptyStacks() {
+				return Board.computed.hideEmptyStacks.call(this)
+			},
+		}
+	}
+
+	it('keeps all stacks when the option is off', () => {
+		expect(Board.computed.stacks.call(context({ cards: [{ stackId: 2 }] }))).toEqual(STACKS)
+	})
+
+	it('keeps all stacks when the option is unset', () => {
+		expect(Board.computed.stacks.call(context())).toEqual(STACKS)
+	})
+
+	it('drops stacks without cards when the option is on', () => {
+		const ctx = context({ hideEmptyStacks: true, cards: [{ stackId: 1 }, { stackId: 3 }] })
+		expect(Board.computed.stacks.call(ctx).map((stack) => stack.id)).toEqual([1, 3])
+	})
+
+	it('bases the board empty state on the raw stacks', () => {
+		const ctx = context({ hideEmptyStacks: true })
+		expect(Board.computed.stacks.call(ctx)).toHaveLength(0)
+		expect(Board.computed.isEmpty.call(ctx)).toBe(false)
+	})
+
+	it('shows nothing without a board', () => {
+		const ctx = context({ hideEmptyStacks: true })
+		ctx.board = null
+		expect(Board.computed.rawStacks.call(ctx)).toEqual([])
+		expect(Board.computed.stacks.call(ctx)).toEqual([])
+		expect(Board.computed.isEmpty.call(ctx)).toBe(true)
+	})
+})

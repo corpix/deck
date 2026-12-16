@@ -324,6 +324,14 @@
 						</template>
 						{{ t('deck', 'Toggle compact mode') }}
 					</NcActionButton>
+					<NcActionButton
+						:modelValue="hideEmptyStacks"
+						@click="toggleHideEmptyStacks">
+						<template #icon>
+							<EyeOffIcon :size="20" decorative />
+						</template>
+						{{ t('deck', 'Hide empty lists') }}
+					</NcActionButton>
 					<NcActionButton @click="toggleShowCardCover">
 						<template #icon>
 							<ImageIcon :size="20" decorative />
@@ -354,6 +362,7 @@ import ArchiveIcon from 'vue-material-design-icons/ArchiveOutline.vue'
 import ArrowCollapseVerticalIcon from 'vue-material-design-icons/ArrowCollapseVertical.vue'
 import ArrowExpandVerticalIcon from 'vue-material-design-icons/ArrowExpandVertical.vue'
 import ChartGanttIcon from 'vue-material-design-icons/ChartGantt.vue'
+import EyeOffIcon from 'vue-material-design-icons/EyeOffOutline.vue'
 import FilterOffIcon from 'vue-material-design-icons/FilterOffOutline.vue'
 import FilterIcon from 'vue-material-design-icons/FilterOutline.vue'
 import ImageIcon from 'vue-material-design-icons/ImageMultipleOutline.vue'
@@ -383,6 +392,7 @@ export default {
 		ImageIcon,
 		FilterIcon,
 		FilterOffIcon,
+		EyeOffIcon,
 		ArrowCollapseVerticalIcon,
 		ArrowExpandVerticalIcon,
 		ViewColumnIcon,
@@ -452,7 +462,12 @@ export default {
 			navShown: (state) => state.navShown,
 			compactMode: (state) => state.compactMode,
 			showCardCover: (state) => state.showCardCover,
+			configByKey: 'configByKey',
 		}),
+
+		hideEmptyStacks() {
+			return this.configByKey('hideEmptyStacks') === true
+		},
 
 		...mapState(useCardStore, ['cardById']),
 		...mapWritableState(useSettingsStore, ['searchQuery']),
@@ -529,6 +544,7 @@ export default {
 			setNavShown: 'toggleNav',
 			toggleCompact: 'toggleCompactMode',
 			toggleCardCover: 'toggleShowCardCover',
+			setConfig: 'setConfig',
 		}),
 
 		beforeSetFilter(e) {
@@ -571,6 +587,10 @@ export default {
 
 		toggleShowCardCover() {
 			this.toggleCardCover()
+		},
+
+		toggleHideEmptyStacks() {
+			this.setConfig({ hideEmptyStacks: !this.hideEmptyStacks })
 		},
 
 		addNewStack() {

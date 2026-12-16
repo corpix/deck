@@ -16,6 +16,7 @@ use PHPUnit\Framework\MockObject\MockObject;
 use Test\TestCase;
 
 class ConfigServiceTest extends TestCase {
+	private IConfig&MockObject $config;
 	private IGroupManager&MockObject $groupManager;
 	private IEventDispatcher&MockObject $eventDispatcher;
 	private ConfigService $service;
@@ -23,10 +24,11 @@ class ConfigServiceTest extends TestCase {
 	public function setUp(): void {
 		parent::setUp();
 
+		$this->config = $this->createMock(IConfig::class);
 		$this->groupManager = $this->createMock(IGroupManager::class);
 		$this->eventDispatcher = $this->createMock(IEventDispatcher::class);
 		$this->service = new ConfigService(
-			$this->createMock(IConfig::class),
+			$this->config,
 			$this->groupManager,
 			$this->eventDispatcher,
 		);
@@ -56,5 +58,24 @@ class ConfigServiceTest extends TestCase {
 		$this->eventDispatcher->expects($this->never())->method('dispatchTyped');
 
 		$this->service->set('calendar', true);
+	}
+
+	public function testHideEmptyStacksDefaultsToOff(): void {
+		$this->config->method('getUserValue')
+			->willReturnMap([
+				['admin', 'deck', 'hideEmptyStacks', false, false],
+			]);
+
+		$this->assertFalse($this->service->getAll()['hideEmptyStacks']);
+		$this->assertFalse($this->service->get('hideEmptyStacks'));
+	}
+
+	public function testSetHideEmptyStacksPersistsWithoutAuditLog(): void {
+		$this->config->expects($this->once())
+			->method('setUserValue')
+			->with('admin', 'deck', 'hideEmptyStacks', 'true');
+		$this->eventDispatcher->expects($this->never())->method('dispatchTyped');
+
+		$this->service->set('hideEmptyStacks', true);
 	}
 }

@@ -57,7 +57,8 @@ class ConfigService {
 			'calendar' => $this->isCalendarEnabled(),
 			'cardDetailsInModal' => $this->isCardDetailsInModal(),
 			'cardIdBadge' => $this->isCardIdBadgeEnabled(),
-			'stackAddCardAtTop' => $this->isStackAddCardAtTopEnabled()
+			'stackAddCardAtTop' => $this->isStackAddCardAtTopEnabled(),
+			'hideEmptyStacks' => $this->isHideEmptyStacksEnabled(),
 		];
 		if ($this->groupManager->isAdmin($userId)) {
 			$data['groupLimit'] = $this->get('groupLimit');
@@ -95,6 +96,8 @@ class ConfigService {
 					return false;
 				}
 				return (bool)$this->config->getUserValue($this->getUserId(), Application::APP_ID, 'cardIdBadge', false);
+			case 'hideEmptyStacks':
+				return $this->isHideEmptyStacksEnabled();
 		}
 		return false;
 	}
@@ -146,6 +149,15 @@ class ConfigService {
 		}
 
 		return (bool)$this->config->getUserValue($userId, Application::APP_ID, 'stackAddCardAtTop', false);
+	}
+
+	public function isHideEmptyStacksEnabled(): bool {
+		$userId = $this->getUserId();
+		if ($userId === null) {
+			return false;
+		}
+
+		return (bool)$this->config->getUserValue($userId, Application::APP_ID, 'hideEmptyStacks', false);
 	}
 
 	public function ensureFederationEnabled() {
@@ -209,6 +221,10 @@ class ConfigService {
 				break;
 			case 'stackAddCardAtTop':
 				$this->config->setUserValue($userId, Application::APP_ID, 'stackAddCardAtTop', (string)$value);
+				$result = $value;
+				break;
+			case 'hideEmptyStacks':
+				$this->config->setUserValue($userId, Application::APP_ID, 'hideEmptyStacks', (string)$value);
 				$result = $value;
 				break;
 			case 'board':

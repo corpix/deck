@@ -162,7 +162,11 @@ export default {
 
 	computed: {
 		...mapState(useStackStore, ['stacksByBoard']),
-		...mapState(useCardStore, ['cardById']),
+		...mapState(useCardStore, {
+			cardById: 'cardById',
+			cardsByStackGetter: 'cardsByStack',
+		}),
+
 		...mapState(useBoardStore, {
 			board: 'currentBoard',
 			showArchived: 'showArchived',
@@ -171,9 +175,22 @@ export default {
 			viewMode: 'viewMode',
 		}),
 
-		...mapState(useSettingsStore, ['isFullApp']),
-		stacks() {
+		...mapState(useSettingsStore, ['isFullApp', 'configByKey']),
+		rawStacks() {
 			return this.board?.id ? this.stacksByBoard(this.board.id) : []
+		},
+
+		hideEmptyStacks() {
+			return this.configByKey('hideEmptyStacks') === true
+		},
+
+		// Rendered stacks: with the hide-empty option enabled, stacks without
+		// matching cards are dropped from kanban and gantt alike.
+		stacks() {
+			if (!this.hideEmptyStacks) {
+				return this.rawStacks
+			}
+			return this.rawStacks.filter((stack) => this.cardsByStackGetter(stack.id).length > 0)
 		},
 
 		searchHint() {
@@ -188,7 +205,9 @@ export default {
 		},
 
 		isEmpty() {
-			return this.stacks.length === 0
+			// Based on rawStacks so the add-list empty state still appears when
+			// every existing stack is currently hidden by the hide-empty option.
+			return this.rawStacks.length === 0
 		},
 	},
 
