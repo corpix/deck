@@ -24,6 +24,8 @@ namespace OCA\Deck\Db;
  * @method void setOwner(string $owner)
  * @method string|null getTeamId()
  * @method void setTeamId(?string $teamId)
+ * @method string|null getKey()
+ * @method void setKey(?string $key)
  * @method string getColor()
  * @method void setColor(string $color)
  * @method void setShareToken(string $shareToken)
@@ -50,6 +52,8 @@ class Board extends RelationalEntity {
 	protected $lastModified = 0;
 	protected $shareToken = null;
 	protected $externalId = null;
+	/** @var string|null Stable, unique board key, base of the card keys (QUEUE-42) */
+	protected $key = null;
 
 	protected $settings = [];
 
@@ -62,6 +66,7 @@ class Board extends RelationalEntity {
 		$this->addType('shareToken', 'string');
 		$this->addType('externalId', 'integer');
 		$this->addType('teamId', 'string');
+		$this->addType('key', 'string');
 		$this->addRelation('labels');
 		$this->addRelation('acl');
 		$this->addRelation('shared');

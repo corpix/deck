@@ -56,6 +56,11 @@ class BoardController extends ApiController {
 	}
 
 	#[NoAdminRequired]
+	public function updateKey(int $boardId, string $key): Board {
+		return $this->boardService->updateKey($boardId, $key);
+	}
+
+	#[NoAdminRequired]
 	public function delete(int $boardId): Board {
 		return $this->boardService->delete($boardId);
 	}

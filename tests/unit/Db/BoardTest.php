@@ -37,6 +37,7 @@ class BoardTest extends TestCase {
 			'shareToken' => null,
 			'externalId' => null,
 			'teamId' => null,
+			'key' => null,
 		], $board->jsonSerialize());
 	}
 
@@ -64,6 +65,7 @@ class BoardTest extends TestCase {
 			'shareToken' => null,
 			'externalId' => null,
 			'teamId' => null,
+			'key' => null,
 		], $board->jsonSerialize());
 	}
 
@@ -89,6 +91,7 @@ class BoardTest extends TestCase {
 			'shareToken' => null,
 			'externalId' => null,
 			'teamId' => null,
+			'key' => null,
 		], $board->jsonSerialize());
 	}
 	public function testSetAcl() {
@@ -122,6 +125,7 @@ class BoardTest extends TestCase {
 			'shareToken' => null,
 			'externalId' => null,
 			'teamId' => null,
+			'key' => null,
 		], $board->jsonSerialize());
 	}
 }

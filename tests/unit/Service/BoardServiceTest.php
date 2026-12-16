@@ -215,7 +215,9 @@ class BoardServiceTest extends TestCase {
 		$board->setColor('00ff00');
 		$this->boardMapper->expects($this->once())
 			->method('insert')
-			->willReturn($board);
+			->willReturnCallback(function (Board $b) {
+				return $b;
+			});
 		$this->permissionService->expects($this->once())
 			->method('canCreate')
 			->willReturn(true);
@@ -224,7 +226,72 @@ class BoardServiceTest extends TestCase {
 		$this->assertEquals($b->getTitle(), 'MyBoard');
 		$this->assertEquals($b->getOwner(), 'admin');
 		$this->assertEquals($b->getColor(), '00ff00');
+		$this->assertEquals('MYBOARD', $b->getKey());
 		$this->assertCount(4, $b->getLabels());
+	}
+
+	public function testCreateGeneratesUniqueKey() {
+		$board = new Board();
+		$board->setTitle('MyBoard');
+		$board->setOwner('admin');
+		$board->setColor('00ff00');
+		$this->boardMapper->expects($this->once())
+			->method('insert')
+			->willReturnCallback(fn (Board $b) => $b);
+		$this->permissionService->method('canCreate')->willReturn(true);
+		// MYBOARD is taken, so the key gets a -2 suffix
+		$this->boardMapper->method('keyExists')
+			->willReturnCallback(fn (string $key) => $key === 'MYBOARD');
+		$b = $this->service->create('MyBoard', 'admin', '00ff00');
+
+		$this->assertEquals('MYBOARD-2', $b->getKey());
+	}
+
+	public function testUpdateKey() {
+		$board = new Board();
+		$board->setId(42);
+		$board->setTitle('MyBoard');
+		$board->setOwner('admin');
+		$board->setColor('00ff00');
+		// lowercase and punctuation are normalized before persisting
+		$this->boardMapper->method('keyExists')
+			->willReturnCallback(fn (string $key) => $key === 'TAKEN');
+		$this->boardMapper->expects($this->once())
+			->method('update')
+			->willReturnCallback(fn (Board $b) => $b);
+		$this->boardMapper->method('find')->willReturn($board);
+
+		$result = $this->service->updateKey(42, 'new key!');
+		$this->assertEquals('NEWKEY', $result->getKey());
+	}
+
+	public function testUpdateKeyRequiresManagePermission() {
+		$board = new Board();
+		$board->setId(42);
+		$this->boardMapper->method('find')->willReturn($board);
+		$this->permissionService->expects($this->once())
+			->method('checkPermission')
+			->with($this->boardMapper, 42, Acl::PERMISSION_MANAGE)
+			->willThrowException(new \OCA\Deck\NoPermissionException('Permission denied'));
+
+		$this->expectException(\OCA\Deck\NoPermissionException::class);
+		$this->service->updateKey(42, 'NEWKEY');
+	}
+
+	public function testUpdateKeyDuplicate() {
+		$board = new Board();
+		$board->setId(42);
+		$this->boardMapper->method('find')->willReturn($board);
+		$this->boardMapper->method('keyExists')->willReturn(true);
+
+		$this->expectException(BadRequestException::class);
+		$this->service->updateKey(42, 'TAKEN');
+	}
+
+	public function testUpdateKeyEmpty() {
+		// "!!!" contains no letters or numbers
+		$this->expectException(BadRequestException::class);
+		$this->service->updateKey(42, '!!!');
 	}
 
 	public function testCreateDenied() {

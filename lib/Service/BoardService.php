@@ -33,6 +33,7 @@ use OCA\Deck\Event\AclDeletedEvent;
 use OCA\Deck\Event\AclUpdatedEvent;
 use OCA\Deck\Event\BoardUpdatedEvent;
 use OCA\Deck\Event\CardCreatedEvent;
+use OCA\Deck\Model\BoardKey;
 use OCA\Deck\NoPermissionException;
 use OCA\Deck\Notification\NotificationHelper;
 use OCA\Deck\Validators\BoardServiceValidator;
@@ -198,6 +199,7 @@ class BoardService {
 		$board->setTitle($title);
 		$board->setOwner($userId);
 		$board->setColor($color);
+		$board->setKey($this->generateUniqueKey($title));
 		/** @var Board $board */
 		$board = $this->boardMapper->insert($board);
 
@@ -531,6 +533,52 @@ class BoardService {
 	 * @throws \OCP\AppFramework\Db\MultipleObjectsReturnedException
 	 * @throws BadRequestException
 	 */
+	/**
+	 * Assign a stable, unique key to a board. Changing the key breaks all
+	 * existing NAME-N references of the board's cards.
+	 *
+	 * @throws BadRequestException
+	 * @throws NoPermissionException
+	 * @throws DoesNotExistException
+	 * @throws \OCP\AppFramework\Db\MultipleObjectsReturnedException
+	 */
+	public function updateKey(int $boardId, string $key): Board {
+		$normalized = BoardKey::normalize($key);
+		if ($normalized === '') {
+			throw new BadRequestException('Board key must contain at least one letter or number.');
+		}
+
+		if ($this->boardMapper->keyExists($normalized, $boardId)) {
+			throw new BadRequestException('Board key is already in use.');
+		}
+
+		$this->permissionService->checkPermission($this->boardMapper, $boardId, Acl::PERMISSION_MANAGE);
+		$board = $this->boardMapper->find($boardId, true);
+		$board->setKey($normalized);
+		$this->boardMapper->update($board);
+		$this->changeHelper->boardChanged($boardId);
+		$this->eventDispatcher->dispatchTyped(new BoardUpdatedEvent($boardId));
+
+		return $board;
+	}
+
+	/**
+	 * Generate a unique key for a new board, deriving it from the title and
+	 * suffixing -2, -3, … on collisions.
+	 */
+	private function generateUniqueKey(string $title): string {
+		$base = BoardKey::slugify($title);
+		$key = $base;
+		$suffix = 2;
+		while ($this->boardMapper->keyExists($key)) {
+			$extension = '-' . $suffix;
+			$key = mb_substr($base, 0, BoardKey::MAX_LENGTH - strlen($extension)) . $extension;
+			$suffix++;
+		}
+
+		return $key;
+	}
+
 	public function updateAcl(int $id, bool $edit, bool $share, bool $manage): Acl {
 		$this->boardServiceValidator->check(compact('id', 'edit', 'share', 'manage'));
 

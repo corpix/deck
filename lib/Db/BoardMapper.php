@@ -9,6 +9,7 @@ namespace OCA\Deck\Db;
 
 use OCA\Deck\Service\CirclesService;
 use OCP\AppFramework\Db\DoesNotExistException;
+use OCP\AppFramework\Db\MultipleObjectsReturnedException;
 use OCP\Cache\CappedMemoryCache;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\Federation\ICloudIdManager;
@@ -182,6 +183,40 @@ class BoardMapper extends DeckMapper implements IPermissionMapper {
 			->from('deck_boards')
 			->where($qb->expr()->eq('share_token', $qb->createNamedParameter($shareToken, IQueryBuilder::PARAM_STR)));
 		return $this->findEntity($qb);
+	}
+
+	/**
+	 * Find a board by its stable key.
+	 *
+	 * @param string $key normalized (uppercase) board key
+	 */
+	public function findByKey(string $key): ?Board {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('*')
+			->from('deck_boards')
+			->where($qb->expr()->eq('key', $qb->createNamedParameter($key, IQueryBuilder::PARAM_STR)))
+			->setMaxResults(1);
+		try {
+			return $this->findEntity($qb);
+		} catch (DoesNotExistException|MultipleObjectsReturnedException) {
+			return null;
+		}
+	}
+
+	/**
+	 * Whether a normalized key is already used by another board.
+	 */
+	public function keyExists(string $key, ?int $excludeBoardId = null): bool {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('id')
+			->from('deck_boards')
+			->where($qb->expr()->eq('key', $qb->createNamedParameter($key, IQueryBuilder::PARAM_STR)));
+		if ($excludeBoardId !== null) {
+			$qb->andWhere($qb->expr()->neq('id', $qb->createNamedParameter($excludeBoardId, IQueryBuilder::PARAM_INT)));
+		}
+		$qb->setMaxResults(1);
+
+		return $qb->executeQuery()->fetchOne() !== false;
 	}
 
 	public function findAllForUser(string $userId, ?int $since = null, bool $includeArchived = true, ?int $before = null,

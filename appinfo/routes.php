@@ -21,6 +21,7 @@ return [
 		['name' => 'board#create', 'url' => '/boards', 'verb' => 'POST'],
 		['name' => 'board#read', 'url' => '/boards/{boardId}', 'verb' => 'GET'],
 		['name' => 'board#update', 'url' => '/boards/{boardId}', 'verb' => 'PUT'],
+		['name' => 'board#updateKey', 'url' => '/boards/{boardId}/key', 'verb' => 'PUT'],
 		['name' => 'board#delete', 'url' => '/boards/{boardId}', 'verb' => 'DELETE'],
 		['name' => 'board#deleteUndo', 'url' => '/boards/{boardId}/deleteUndo', 'verb' => 'POST'],
 		['name' => 'board#leave', 'url' => '/boards/{boardId}/leave', 'verb' => 'POST'],
