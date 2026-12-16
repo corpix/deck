@@ -61,6 +61,8 @@ class ConfigServiceTest extends TestCase {
 	}
 
 	public function testHideEmptyStacksDefaultsToOff(): void {
+		// getAll() also reads admin-scoped config with default mock returns
+		$this->config->method('getAppValue')->willReturn('');
 		$this->config->method('getUserValue')
 			->willReturnMap([
 				['admin', 'deck', 'hideEmptyStacks', false, false],
@@ -73,7 +75,7 @@ class ConfigServiceTest extends TestCase {
 	public function testSetHideEmptyStacksPersistsWithoutAuditLog(): void {
 		$this->config->expects($this->once())
 			->method('setUserValue')
-			->with('admin', 'deck', 'hideEmptyStacks', 'true');
+			->with('admin', 'deck', 'hideEmptyStacks', '1');
 		$this->eventDispatcher->expects($this->never())->method('dispatchTyped');
 
 		$this->service->set('hideEmptyStacks', true);
