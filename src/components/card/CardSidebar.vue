@@ -165,10 +165,15 @@ const createdDate = useFormatRelativeTime(createdTimestamp, { ignoreSeconds: tru
 const modifiedDateAbsolute = useFormatTime(modifiedTimestamp)
 const createdDateAbsolute = useFormatTime(createdTimestamp)
 
-const subtitle = computed(() => t('deck', 'Modified: {modifiedDate} ⸱ Created: {createdDate}', {
-	modifiedDate: modifiedDate.value,
-	createdDate: createdDate.value,
-}))
+const subtitle = computed(() => {
+	const base = t('deck', 'Modified: {modifiedDate} ⸱ Created: {createdDate}', {
+		modifiedDate: modifiedDate.value,
+		createdDate: createdDate.value,
+	})
+	// currentCard carries the stable key when the board has one
+	const key = currentCard.value?.key
+	return key ? `${key} ⸱ ${base}` : base
+})
 
 const subtitleTooltip = computed(() => {
 	const owner = cardOwnerDisplayName.value

@@ -5,7 +5,7 @@
 
 <template>
 	<div v-if="card" class="cardid">
-		<span>#{{ card.id }}</span>
+		<span>{{ card.key ?? `#${card.id}` }}</span>
 	</div>
 </template>
 

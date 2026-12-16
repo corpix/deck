@@ -44,6 +44,18 @@ export class BoardApi {
 	}
 
 	/**
+	 * Updates the stable key of a board.
+	 *
+	 * @param {number} boardId the board id
+	 * @param {string} key the new board key
+	 * @return {Promise}
+	 */
+	updateKey(boardId, key) {
+		return axios.put(this.url(`/boards/${boardId}/key`), { key })
+			.then((response) => response.data)
+	}
+
+	/**
 	 * Creates a new board.
 	 *
 	 * @typedef {object} BoardCreateObject

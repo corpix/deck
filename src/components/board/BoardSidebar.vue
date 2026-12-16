@@ -51,17 +51,30 @@
 			</template>
 			<TimelineTabSidebar :board="board" :isActive="activeTabId === 'activity'" />
 		</NcAppSidebarTab>
+
+		<NcAppSidebarTab
+			v-if="canManage"
+			id="settings"
+			:order="4"
+			:name="t('deck', 'Settings')">
+			<template #icon>
+				<CogIcon :size="20" />
+			</template>
+			<SettingsTabSidebar :board="board" />
+		</NcAppSidebarTab>
 	</NcAppSidebar>
 </template>
 
 <script>
 import { NcAppSidebar, NcAppSidebarTab } from '@nextcloud/vue'
 import { mapState } from 'pinia'
+import CogIcon from 'vue-material-design-icons/CogOutline.vue'
 import ActivityIcon from 'vue-material-design-icons/LightningBolt.vue'
 import SharingIcon from 'vue-material-design-icons/ShareVariantOutline.vue'
 import TagsIcon from 'vue-material-design-icons/TagMultipleOutline.vue'
 import TrashIcon from 'vue-material-design-icons/TrashCanOutline.vue'
 import DeletedTabSidebar from './DeletedTabSidebar.vue'
+import SettingsTabSidebar from './SettingsTabSidebar.vue'
 import SharingTabSidebar from './SharingTabSidebar.vue'
 import TagsTabSidebar from './TagsTabSidebar.vue'
 import TimelineTabSidebar from './TimelineTabSidebar.vue'
@@ -77,10 +90,12 @@ export default {
 		TagsTabSidebar,
 		DeletedTabSidebar,
 		TimelineTabSidebar,
+		SettingsTabSidebar,
 		ActivityIcon,
 		SharingIcon,
 		TagsIcon,
 		TrashIcon,
+		CogIcon,
 	},
 
 	props: {
@@ -103,6 +118,7 @@ export default {
 		...mapState(useBoardStore, {
 			board: 'currentBoard',
 			canEdit: 'canEdit',
+			canManage: 'canManage',
 		}),
 	},
 

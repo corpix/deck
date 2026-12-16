@@ -244,6 +244,14 @@ export const useBoardStore = defineStore('board', {
 				this.setCurrentBoard(storedBoard)
 			}
 		},
+		async updateKey({ boardId, key }) {
+			const storedBoard = await apiClient.updateKey(boardId, key)
+			this.addBoard(storedBoard)
+
+			if (this.currentBoard?.id === storedBoard.id) {
+				this.setCurrentBoard(storedBoard)
+			}
+		},
 		async removeLabelFromCurrentBoard(label) {
 			const deletedLabel = await apiClient.deleteLabel(label)
 			const removeIndex = this.currentBoard?.labels?.findIndex((l) => deletedLabel.id === l.id)
