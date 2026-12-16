@@ -33,8 +33,18 @@
 		<DependentCardsSelector
 			:card="card"
 			:canEdit="canEdit"
+			direction="downstream"
 			@select="assignDependentCard"
 			@remove="removeDependentCard" />
+
+		<hr class="dependencies-separator">
+
+		<DependentCardsSelector
+			:card="card"
+			:canEdit="canEdit"
+			direction="upstream"
+			@select="assignUpstreamCard"
+			@remove="removeUpstreamCard" />
 
 		<div v-if="projectsEnabled" class="section-wrapper">
 			<NcCollectionList
@@ -139,6 +149,8 @@ export default {
 			removeLabelInStore: 'removeLabel',
 			assignDependentCardInStore: 'assignDependentCard',
 			removeDependentCardInStore: 'removeDependentCard',
+			assignUpstreamDependencyInStore: 'assignUpstreamDependency',
+			removeUpstreamDependencyInStore: 'removeUpstreamDependency',
 		}),
 
 		async initialize() {
@@ -263,6 +275,41 @@ export default {
 			})
 		},
 
+		assignUpstreamCard(upstreamCard) {
+			if (!upstreamCard?.id) {
+				return
+			}
+
+			if (!Array.isArray(this.copiedCard.dependsOn)) {
+				this.copiedCard.dependsOn = []
+			}
+
+			if (!this.copiedCard.dependsOn.includes(upstreamCard.id)) {
+				this.copiedCard.dependsOn.push(upstreamCard.id)
+			}
+
+			this.assignUpstreamDependencyInStore({
+				card: this.copiedCard,
+				upstreamCard,
+			})
+		},
+
+		removeUpstreamCard(upstreamCard) {
+			const upstreamCardId = upstreamCard?.id
+			if (!upstreamCardId) {
+				return
+			}
+
+			if (Array.isArray(this.copiedCard.dependsOn)) {
+				this.copiedCard.dependsOn = this.copiedCard.dependsOn.filter((id) => id !== upstreamCardId)
+			}
+
+			this.removeUpstreamDependencyInStore({
+				card: this.copiedCard,
+				upstreamCardId,
+			})
+		},
+
 		stringify(date) {
 			return moment(date).locale(this.locale).format('LLL')
 		},
@@ -349,5 +396,13 @@ export default {
 
 .multiselect.multiselect--active:deep(.multiselect__tags-wrap) {
 	z-index: 0;
+}
+
+// Divides the downstream (dependent cards) and upstream (blocked by) sections
+.dependencies-separator {
+	border: none;
+	border-top: 1px solid var(--color-border);
+	margin: calc(var(--default-grid-baseline) * 2) 0;
+	width: 100%;
 }
 </style>

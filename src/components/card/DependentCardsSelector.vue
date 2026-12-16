@@ -3,35 +3,38 @@
   - SPDX-License-Identifier: AGPL-3.0-or-later
 -->
 <template>
-	<CardDetailEntry :label="t('deck', 'Assign dependent cards')" data-test="dependant-cards-selector">
+	<CardDetailEntry
+		:label="directionLabel"
+		data-test="dependant-cards-selector">
 		<template #icon>
-			<ListBoxOutline :size="20" />
+			<ListBoxOutline v-if="isDownstream" :size="20" class="dependency-direction-icon--downstream" />
+			<ArrowUpLeft v-else :size="20" class="dependency-direction-icon--upstream" />
 		</template>
 		<div class="selector-wrapper--selector">
-			<ul v-if="selectedDependentCards.length > 0" class="dependency-list">
-				<li v-for="dependentCard in selectedDependentCards" :key="dependentCard.id" class="dependency-item">
+			<ul v-if="selectedCards.length > 0" class="dependency-list" :class="`dependency-list--${direction}`">
+				<li v-for="linkedCard in selectedCards" :key="linkedCard.id" class="dependency-item">
 					<NcButton
-						v-if="isEditable && !dependentCard.done"
+						v-if="isEditable && !linkedCard.done"
 						type="button"
 						:aria-label="t('deck', 'Mark as done')"
 						:title="t('deck', 'Mark as done')"
-						@click.stop="changeCardDoneStatus(dependentCard)">
+						@click.stop="changeCardDoneStatus(linkedCard)">
 						<template #icon>
 							<CircleOutline :size="16" />
 						</template>
 					</NcButton>
 					<NcButton
-						v-if="isEditable && dependentCard.done"
+						v-if="isEditable && linkedCard.done"
 						type="button"
 						:aria-label="t('deck', 'Mark as not done')"
 						:title="t('deck', 'Mark as not done')"
-						@click.stop="changeCardDoneStatus(dependentCard)">
+						@click.stop="changeCardDoneStatus(linkedCard)">
 						<template #icon>
 							<CheckCircle :size="16" class="done-indicator" />
 						</template>
 					</NcButton>
-					<div class="dependency-link" @click.stop="openCard(dependentCard)">
-						<span :class="{ 'dependency-title--done': !!dependentCard.done }">{{ dependentCard.title }}</span>
+					<div class="dependency-link" @click.stop="openCard(linkedCard)">
+						<span :class="{ 'dependency-title--done': !!linkedCard.done }">{{ linkedCard.title }}</span>
 					</div>
 					<NcButton
 						v-if="isEditable"
@@ -39,7 +42,7 @@
 						variant="tertiary"
 						:aria-label="t('deck', 'Remove dependency')"
 						:title="t('deck', 'Remove dependency')"
-						@click.stop="onRemove(dependentCard)">
+						@click.stop="onRemove(linkedCard)">
 						<template #icon>
 							<Close :size="20" />
 						</template>
@@ -52,12 +55,12 @@
 				class="add-dependency-button"
 				type="button"
 				variant="tertiary"
-				:aria-label="t('deck', 'Add dependent card')"
+				:aria-label="addButtonLabel"
 				@click="openSelector">
 				<template #icon>
 					<Plus :size="20" />
 				</template>
-				{{ t('deck', 'Add dependent card') }}
+				{{ addButtonLabel }}
 			</NcButton>
 
 			<div v-if="isEditable && showSelector" class="selector-row">
@@ -65,7 +68,7 @@
 					ref="cardSelector"
 					:options="candidateCards"
 					:multiple="true"
-					:inputLabel="t('deck', 'Assign a dependent card…')"
+					:inputLabel="selectInputLabel"
 					label="title"
 					trackBy="id"
 					@option:selected="onSelect">
@@ -95,6 +98,7 @@ import { generateUrl } from '@nextcloud/router'
 import { NcButton, NcSelect } from '@nextcloud/vue'
 import { mapActions, mapState } from 'pinia'
 import { defineComponent } from 'vue'
+import ArrowUpLeft from 'vue-material-design-icons/ArrowUpLeft.vue'
 import CheckCircle from 'vue-material-design-icons/CheckCircle.vue'
 import CircleOutline from 'vue-material-design-icons/CircleOutline.vue'
 import Close from 'vue-material-design-icons/Close.vue'
@@ -107,6 +111,7 @@ import { useStackStore } from '../../stores/stack.js'
 export default defineComponent({
 	name: 'DependentCardsSelector',
 	components: {
+		ArrowUpLeft,
 		CardDetailEntry,
 		ListBoxOutline,
 		CircleOutline,
@@ -127,6 +132,14 @@ export default defineComponent({
 			type: Boolean,
 			default: false,
 		},
+
+		// 'downstream' lists the cards depending on this card,
+		// 'upstream' lists the cards this card depends on (blocked by)
+		direction: {
+			type: String,
+			default: 'downstream',
+			validator: (value) => ['downstream', 'upstream'].includes(value),
+		},
 	},
 
 	emits: ['select', 'remove'],
@@ -139,21 +152,38 @@ export default defineComponent({
 	computed: {
 		...mapState(useStackStore, ['stackById']),
 		...mapState(useCardStore, ['cards', 'cardById']),
+		isDownstream() {
+			return this.direction === 'downstream'
+		},
+
 		isEditable() {
 			return this.canEdit && !this.card?.done && !this.card?.archived
 		},
 
-		dependentCardIds() {
-			if (!Array.isArray(this.card?.dependentCards)) {
+		directionLabel() {
+			return this.isDownstream ? t('deck', 'Dependent cards') : t('deck', 'Blocked by')
+		},
+
+		addButtonLabel() {
+			return this.isDownstream ? t('deck', 'Add dependent card') : t('deck', 'Add blocking card')
+		},
+
+		selectInputLabel() {
+			return this.isDownstream ? t('deck', 'Assign a dependent card…') : t('deck', 'Assign a blocking card…')
+		},
+
+		linkedCardIds() {
+			const source = this.isDownstream ? this.card?.dependentCards : this.card?.dependsOn
+			if (!Array.isArray(source)) {
 				return []
 			}
-			return this.card.dependentCards
+			return source
 				.map((id) => parseInt(id, 10))
 				.filter((id) => Number.isInteger(id))
 		},
 
-		selectedDependentCards() {
-			return this.dependentCardIds
+		selectedCards() {
+			return this.linkedCardIds
 				.map((id) => this.cardById(id))
 				.filter(Boolean)
 		},
@@ -162,9 +192,22 @@ export default defineComponent({
 			const currentBoardId = this.getCardBoardId(this.card)
 			return this.cards
 				.filter((candidate) => candidate.id !== this.card?.id)
-				.filter((candidate) => !this.dependentCardIds.includes(candidate.id))
+				// exclude same-direction links and the opposite direction to avoid
+				// accidental loops at the UI level
+				.filter((candidate) => !this.linkedCardIds.includes(candidate.id))
+				.filter((candidate) => !this.oppositeLinkedCardIds.includes(candidate.id))
 				.filter((candidate) => this.getCardBoardId(candidate) === currentBoardId)
 				.sort((a, b) => a.order - b.order || a.createdAt - b.createdAt)
+		},
+
+		oppositeLinkedCardIds() {
+			const source = this.isDownstream ? this.card?.dependsOn : this.card?.dependentCards
+			if (!Array.isArray(source)) {
+				return []
+			}
+			return source
+				.map((id) => parseInt(id, 10))
+				.filter((id) => Number.isInteger(id))
 		},
 	},
 
@@ -181,7 +224,7 @@ export default defineComponent({
 		},
 
 		onSelect(options) {
-			const addedCard = options.find((option) => !this.dependentCardIds.includes(option.id))
+			const addedCard = options.find((option) => !this.linkedCardIds.includes(option.id))
 			if (addedCard) {
 				this.$emit('select', addedCard)
 				this.showSelector = false
@@ -246,6 +289,23 @@ export default defineComponent({
 	justify-content: space-between;
 	margin-bottom: 8px;
 	gap: 6px;
+}
+
+// Direction accent: downstream cards unblock, upstream cards block
+.dependency-list--downstream .dependency-item {
+	border-inline-start: 2px solid var(--color-info);
+}
+
+.dependency-list--upstream .dependency-item {
+	border-inline-start: 2px solid var(--color-warning);
+}
+
+.dependency-direction-icon--downstream {
+	color: var(--color-info);
+}
+
+.dependency-direction-icon--upstream {
+	color: var(--color-warning);
 }
 
 .dependency-link {

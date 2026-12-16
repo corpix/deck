@@ -380,6 +380,19 @@ export const useCardStore = defineStore('card', {
 			const updatedCard = await apiClient.removeDependentCard(card.id, dependentCardId, boardId)
 			this.updateCardProperty({ property: 'dependentCards', card: updatedCard })
 		},
+		async assignUpstreamDependency({ card, upstreamCard }) {
+			const boardId = useBoardStore().currentBoard.id
+			// The API operates on the upstream end: (upstreamCard, card)
+			const updatedUpstreamCard = await apiClient.assignDependentCard(upstreamCard.id, card.id, boardId)
+			this.updateCardProperty({ property: 'dependentCards', card: updatedUpstreamCard })
+			this.updateCardProperty({ property: 'dependsOn', card })
+		},
+		async removeUpstreamDependency({ card, upstreamCardId }) {
+			const boardId = useBoardStore().currentBoard.id
+			const updatedUpstreamCard = await apiClient.removeDependentCard(upstreamCardId, card.id, boardId)
+			this.updateCardProperty({ property: 'dependentCards', card: updatedUpstreamCard })
+			this.updateCardProperty({ property: 'dependsOn', card })
+		},
 		async updateCardDesc(card) {
 			const stack = useStackStore().stackById(card.stackId)
 			const updatedCard = await apiClient.updateCardDescription(card, stack.boardId)
