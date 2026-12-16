@@ -63,6 +63,10 @@
 				{{ addButtonLabel }}
 			</NcButton>
 
+			<NcNoteCard v-if="error" type="error">
+				{{ error }}
+			</NcNoteCard>
+
 			<div v-if="isEditable && showSelector" class="selector-row">
 				<NcSelect
 					ref="cardSelector"
@@ -95,7 +99,7 @@
 
 <script>
 import { generateUrl } from '@nextcloud/router'
-import { NcButton, NcSelect } from '@nextcloud/vue'
+import { NcButton, NcNoteCard, NcSelect } from '@nextcloud/vue'
 import { mapActions, mapState } from 'pinia'
 import { defineComponent } from 'vue'
 import ArrowUpLeft from 'vue-material-design-icons/ArrowUpLeft.vue'
@@ -118,6 +122,7 @@ export default defineComponent({
 		CheckCircle,
 		Close,
 		Plus,
+		NcNoteCard,
 		NcSelect,
 		NcButton,
 	},
@@ -139,6 +144,12 @@ export default defineComponent({
 			type: String,
 			default: 'downstream',
 			validator: (value) => ['downstream', 'upstream'].includes(value),
+		},
+
+		// Inline error shown under the section, e.g. a rejected loop
+		error: {
+			type: String,
+			default: null,
 		},
 	},
 

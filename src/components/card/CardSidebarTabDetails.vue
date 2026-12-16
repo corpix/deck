@@ -34,6 +34,7 @@
 			:card="card"
 			:canEdit="canEdit"
 			direction="downstream"
+			:error="dependencyError"
 			@select="assignDependentCard"
 			@remove="removeDependentCard" />
 
@@ -43,6 +44,7 @@
 			:card="card"
 			:canEdit="canEdit"
 			direction="upstream"
+			:error="upstreamError"
 			@select="assignUpstreamCard"
 			@remove="removeUpstreamCard" />
 
@@ -106,6 +108,8 @@ export default {
 		return {
 			addedLabelToCard: null,
 			copiedCard: null,
+			dependencyError: null,
+			upstreamError: null,
 			locale: getLocale(),
 			projectsEnabled: loadState('core', 'projects_enabled', false),
 		}
@@ -244,6 +248,7 @@ export default {
 			if (!dependentCard?.id) {
 				return
 			}
+			this.dependencyError = null
 
 			if (!Array.isArray(this.copiedCard.dependentCards)) {
 				this.copiedCard.dependentCards = []
@@ -256,6 +261,9 @@ export default {
 			this.assignDependentCardInStore({
 				card: this.copiedCard,
 				dependentCard,
+			}).catch((error) => {
+				this.copiedCard.dependentCards = this.copiedCard.dependentCards.filter((id) => id !== dependentCard.id)
+				this.dependencyError = this.formatDependencyError(error, dependentCard)
 			})
 		},
 
@@ -264,6 +272,7 @@ export default {
 			if (!dependentCardId) {
 				return
 			}
+			this.dependencyError = null
 
 			if (Array.isArray(this.copiedCard.dependentCards)) {
 				this.copiedCard.dependentCards = this.copiedCard.dependentCards.filter((id) => id !== dependentCardId)
@@ -272,6 +281,8 @@ export default {
 			this.removeDependentCardInStore({
 				card: this.copiedCard,
 				dependentCardId,
+			}).catch((error) => {
+				this.dependencyError = this.formatDependencyError(error, dependentCard)
 			})
 		},
 
@@ -279,6 +290,7 @@ export default {
 			if (!upstreamCard?.id) {
 				return
 			}
+			this.upstreamError = null
 
 			if (!Array.isArray(this.copiedCard.dependsOn)) {
 				this.copiedCard.dependsOn = []
@@ -291,6 +303,9 @@ export default {
 			this.assignUpstreamDependencyInStore({
 				card: this.copiedCard,
 				upstreamCard,
+			}).catch((error) => {
+				this.copiedCard.dependsOn = this.copiedCard.dependsOn.filter((id) => id !== upstreamCard.id)
+				this.upstreamError = this.formatDependencyError(error, upstreamCard)
 			})
 		},
 
@@ -299,6 +314,7 @@ export default {
 			if (!upstreamCardId) {
 				return
 			}
+			this.upstreamError = null
 
 			if (Array.isArray(this.copiedCard.dependsOn)) {
 				this.copiedCard.dependsOn = this.copiedCard.dependsOn.filter((id) => id !== upstreamCardId)
@@ -307,7 +323,19 @@ export default {
 			this.removeUpstreamDependencyInStore({
 				card: this.copiedCard,
 				upstreamCardId,
+			}).catch((error) => {
+				this.upstreamError = this.formatDependencyError(error, upstreamCard)
 			})
+		},
+
+		formatDependencyError(error, otherCard) {
+			if (error?.response?.status === 409) {
+				return t('deck', 'Adding this dependency would create a loop between "{start}" and "{end}".', {
+					start: this.copiedCard.title,
+					end: otherCard.title,
+				})
+			}
+			return t('deck', 'The dependency could not be saved.')
 		},
 
 		stringify(date) {
