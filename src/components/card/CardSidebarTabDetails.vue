@@ -48,6 +48,8 @@
 			@select="assignUpstreamCard"
 			@remove="removeUpstreamCard" />
 
+		<CardRefsSection :card="card" :canEdit="canEdit" />
+
 		<div v-if="projectsEnabled" class="section-wrapper">
 			<NcCollectionList
 				v-if="card.id"
@@ -74,6 +76,7 @@ import { NcCollectionList } from '@nextcloud/vue'
 import { debounce } from 'lodash'
 import { mapActions, mapState } from 'pinia'
 import AssignmentSelector from './AssignmentSelector.vue'
+import CardRefsSection from './CardRefsSection.vue'
 import DependentCardsSelector from './DependentCardsSelector.vue'
 import Description from './Description.vue'
 import DueDateSelector from './DueDateSelector.vue'
@@ -88,6 +91,7 @@ export default {
 	name: 'CardSidebarTabDetails',
 	components: {
 		DependentCardsSelector,
+		CardRefsSection,
 		DueDateSelector,
 		StartDateSelector,
 		AssignmentSelector,
