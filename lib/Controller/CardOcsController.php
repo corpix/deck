@@ -11,6 +11,7 @@ use OCA\Deck\Model\OptionalNullableValue;
 use OCA\Deck\NotImplementedException;
 use OCA\Deck\Service\AssignmentService;
 use OCA\Deck\Service\BoardService;
+use OCA\Deck\Service\CardRefService;
 use OCA\Deck\Service\CardService;
 use OCA\Deck\Service\ExternalBoardService;
 use OCA\Deck\Service\StackService;
@@ -36,6 +37,7 @@ class CardOcsController extends OCSController {
 		private StackService $stackService,
 		private BoardService $boardService,
 		private ExternalBoardService $externalBoardService,
+		private CardRefService $cardRefService,
 		private ?string $userId,
 	) {
 		parent::__construct($appName, $request);
@@ -219,5 +221,31 @@ class CardOcsController extends OCSController {
 			throw new OCSNotFoundException('Card not found');
 		}
 		return new DataResponse($card);
+	}
+
+	/**
+	 * List external references attached to a card, e.g. gitea:commit.
+	 */
+	#[NoAdminRequired]
+	#[PublicPage]
+	public function getRefs(int $cardId, ?string $type = null, ?int $limit = null, ?int $offset = null): DataResponse {
+		return new DataResponse($this->cardRefService->findAll($cardId, $type, $limit, $offset));
+	}
+
+	/**
+	 * Attach an external reference to a card. Idempotent: attaching the same
+	 * reference twice returns the existing reference.
+	 */
+	#[NoAdminRequired]
+	#[PublicPage]
+	public function attachRef(int $cardId, string $type, string $url, array $data = []): DataResponse {
+		return new DataResponse($this->cardRefService->attach($cardId, $type, $url, $data));
+	}
+
+	#[NoAdminRequired]
+	#[PublicPage]
+	public function deleteRef(int $cardId, int $refId): DataResponse {
+		$this->cardRefService->remove($cardId, $refId);
+		return new DataResponse([]);
 	}
 }

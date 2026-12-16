@@ -28,6 +28,8 @@ class CardMapper extends QBMapper implements IPermissionMapper {
 
 	/** @var LabelMapper */
 	private $labelMapper;
+	/** @var CardRefMapper */
+	private $cardRefMapper;
 	/** @var IUserManager */
 	private $userManager;
 	/** @var IGroupManager */
@@ -42,6 +44,7 @@ class CardMapper extends QBMapper implements IPermissionMapper {
 	public function __construct(
 		IDBConnection $db,
 		LabelMapper $labelMapper,
+		CardRefMapper $cardRefMapper,
 		IUserManager $userManager,
 		IGroupManager $groupManager,
 		IManager $notificationManager,
@@ -51,6 +54,7 @@ class CardMapper extends QBMapper implements IPermissionMapper {
 	) {
 		parent::__construct($db, 'deck_cards', Card::class);
 		$this->labelMapper = $labelMapper;
+		$this->cardRefMapper = $cardRefMapper;
 		$this->userManager = $userManager;
 		$this->groupManager = $groupManager;
 		$this->notificationManager = $notificationManager;
@@ -619,6 +623,7 @@ class CardMapper extends QBMapper implements IPermissionMapper {
 	public function delete(Entity $entity): Entity {
 		$this->labelMapper->deleteLabelAssignmentsForCard($entity->getId());
 		$this->removeDependenciesForCard($entity->getId());
+		$this->cardRefMapper->removeRefsForCard($entity->getId());
 		$this->cache->remove('findBoardId:' . $entity->getId());
 		return parent::delete($entity);
 	}

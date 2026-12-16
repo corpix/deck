@@ -156,6 +156,9 @@ return [
 		['name' => 'card_ocs#assignDependentCard', 'url' => '/api/v{apiVersion}/cards/{cardId}/dependentCards/{dependentCardId}', 'verb' => 'POST'],
 		['name' => 'card_ocs#removeDependentCard', 'url' => '/api/v{apiVersion}/cards/{cardId}/dependentCards/{dependentCardId}', 'verb' => 'DELETE'],
 		['name' => 'card_ocs#getCardByKey', 'url' => '/api/v{apiVersion}/cards/key/{key}', 'verb' => 'GET'],
+		['name' => 'card_ocs#getRefs', 'url' => '/api/v{apiVersion}/cards/{cardId}/refs', 'verb' => 'GET'],
+		['name' => 'card_ocs#attachRef', 'url' => '/api/v{apiVersion}/cards/{cardId}/refs', 'verb' => 'POST'],
+		['name' => 'card_ocs#deleteRef', 'url' => '/api/v{apiVersion}/cards/{cardId}/refs/{refId}', 'verb' => 'DELETE'],
 
 		['name' => 'stack_ocs#create', 'url' => '/api/v{apiVersion}/stacks', 'verb' => 'POST'],
 		['name' => 'stack_ocs#setDoneStack', 'url' => '/api/v{apiVersion}/stacks/{stackId}/done', 'verb' => 'PUT'],
