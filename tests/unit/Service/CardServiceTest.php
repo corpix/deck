@@ -1076,7 +1076,8 @@ class CardServiceTest extends TestCase {
 		$this->assertNull($this->cardService->findByKey('just a title'));
 	}
 
-	public function testAssignDependentCardPermissionDenied() {		$card = Card::fromParams([
+	public function testAssignDependentCardPermissionDenied() {
+		$card = Card::fromParams([
 			'id' => 42,
 			'title' => 'Card title',
 			'stackId' => 234,

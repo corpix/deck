@@ -17,6 +17,7 @@ use OCA\Deck\Service\StackService;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\PublicPage;
 use OCP\AppFramework\Http\DataResponse;
+use OCP\AppFramework\OCS\OCSNotFoundException;
 use OCP\AppFramework\OCSController;
 use OCP\IRequest;
 
@@ -205,5 +206,18 @@ class CardOcsController extends OCSController {
 			}
 		}
 		return new DataResponse($this->cardService->removeDependentCard($cardId, $dependentCardId));
+	}
+
+	/**
+	 * Resolve a card key like QUEUE-42 to the enriched card.
+	 */
+	#[NoAdminRequired]
+	#[PublicPage]
+	public function getCardByKey(string $key): DataResponse {
+		$card = $this->cardService->findByKey($key);
+		if ($card === null) {
+			throw new OCSNotFoundException('Card not found');
+		}
+		return new DataResponse($card);
 	}
 }

@@ -123,4 +123,18 @@ class PageController extends Controller {
 			return new RedirectResponse($this->urlGenerator->linkToRouteAbsolute('deck.page.index'));
 		}
 	}
+
+	/**
+	 * Resolve a card key like QUEUE-42 to the card page.
+	 */
+	public function redirectToCardByKey(string $key): RedirectResponse {
+		try {
+			$card = $this->cardService->findByKey($key);
+			if ($card !== null) {
+				return new RedirectResponse($this->cardService->getCardUrl($card->getId()));
+			}
+		} catch (\Exception $e) {
+		}
+		return new RedirectResponse($this->urlGenerator->linkToRouteAbsolute('deck.page.index'));
+	}
 }
