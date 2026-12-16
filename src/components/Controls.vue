@@ -263,8 +263,16 @@
 
 									<div class="filter--group">
 										<h3>{{ t('deck', 'Filter by tag') }}</h3>
+										<NcTextField
+											v-model="tagSearch"
+											class="filter--search"
+											:label="t('deck', 'Search tags')"
+											:placeholder="t('deck', 'Search tags')"
+											:showTrailingButton="tagSearch !== ''"
+											:trailingButtonLabel="t('deck', 'Clear search')"
+											@trailingButtonClick="tagSearch = ''" />
 										<div class="filter--list">
-											<div v-for="label in labelsSorted" :key="label.id" class="filter--item">
+											<div v-for="label in filteredLabels" :key="label.id" class="filter--item">
 												<input
 													:id="label.id"
 													v-model="filter.tags"
@@ -274,6 +282,9 @@
 													@change="setFilter">
 												<label :for="label.id"><span class="label" :style="labelStyle(label)">{{ label.title }}</span></label>
 											</div>
+											<p v-if="filteredLabels.length === 0" class="filter--empty">
+												{{ t('deck', 'No tags found') }}
+											</p>
 										</div>
 									</div>
 								</div>
@@ -443,6 +454,7 @@ export default {
 			stack: '',
 			isAddStackVisible: false,
 			filter: { tags: [], users: [], due: '', unassigned: false, completed: 'both' },
+			tagSearch: '',
 			showAddCardModal: false,
 			defaultPageTitle: false,
 			isNotifyPushEnabled: isNotifyPushEnabled(),
@@ -491,6 +503,14 @@ export default {
 
 		labelsSorted() {
 			return [...this.board.labels].sort((a, b) => (a.title < b.title) ? -1 : 1)
+		},
+
+		filteredLabels() {
+			const search = this.tagSearch.trim().toLowerCase()
+			if (search === '') {
+				return this.labelsSorted
+			}
+			return this.labelsSorted.filter((label) => label.title.toLowerCase().includes(search))
 		},
 
 		presentUsers() {
@@ -818,6 +838,15 @@ export default {
 	.filter--list {
 		max-height: min(400px, 50vh);
 		overflow-y: auto;
+	}
+
+	.filter--search {
+		margin-bottom: var(--default-grid-baseline);
+	}
+
+	.filter--empty {
+		color: var(--color-text-maxcontrast);
+		margin: 0;
 	}
 
 	.filter-button {
