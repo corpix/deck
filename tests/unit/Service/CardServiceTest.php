@@ -37,6 +37,7 @@ use OCA\Deck\Db\LabelMapper;
 use OCA\Deck\Db\Stack;
 use OCA\Deck\Db\StackMapper;
 use OCA\Deck\Event\CardUpdatedEvent;
+use OCA\Deck\Exceptions\ConflictException;
 use OCA\Deck\Model\CardDetails;
 use OCA\Deck\Model\OptionalNullableValue;
 use OCA\Deck\NoPermissionException;
@@ -944,6 +945,69 @@ class CardServiceTest extends TestCase {
 		$result = $this->cardService->removeDependentCard(42, 43);
 		$this->assertEquals([44], $result->getDependentCards());
 		$this->assertEquals([43], $result->getDependsOn());
+	}
+
+	public function testAssignDependentCardRejectsSelfDependency() {
+		$card = Card::fromParams([
+			'id' => 42,
+			'title' => 'Card title',
+			'stackId' => 234,
+		]);
+		$this->cardMapper->method('find')->willReturn($card);
+		$this->cardMapper->expects($this->never())->method('addDependency');
+
+		$this->expectException(ConflictException::class);
+		$this->cardService->assignDependentCard(42, 42);
+	}
+
+	public function testAssignDependentCardRejectsLoop() {
+		// Existing chain 43 -> 44 -> 42; adding 42 -> 43 would close the loop
+		$card = Card::fromParams([
+			'id' => 42,
+			'title' => 'Card title',
+			'stackId' => 234,
+		]);
+		$dependentCard = Card::fromParams([
+			'id' => 43,
+			'title' => 'Dependent card',
+			'stackId' => 234,
+		]);
+		$this->cardMapper->method('find')->willReturnCallback(fn (int $id) => $id === 42 ? $card : $dependentCard);
+		$this->cardMapper->method('findDependenciesForCards')->willReturnCallback(fn (array $ids) => $ids === [43] ? [43 => [44]] : ($ids === [44] ? [44 => [42]] : []));
+		$this->cardMapper->expects($this->never())->method('addDependency');
+
+		try {
+			$this->cardService->assignDependentCard(42, 43);
+			$this->fail('Expected a conflict exception for closing a dependency loop');
+		} catch (ConflictException $e) {
+			$this->assertEquals([43, 44, 42], $e->getData());
+		}
+	}
+
+	public function testAssignDependentCardAllowsDeepNonLoopChain() {
+		// Existing chain 43 -> 44 -> 45 (no path back to 42); adding 42 -> 43 is fine
+		$card = Card::fromParams([
+			'id' => 42,
+			'title' => 'Card title',
+			'stackId' => 234,
+		]);
+		$dependentCard = Card::fromParams([
+			'id' => 43,
+			'title' => 'Dependent card',
+			'stackId' => 234,
+		]);
+		$stack = Stack::fromParams([
+			'id' => 234,
+			'boardId' => 1337,
+		]);
+		$this->cardMapper->method('find')->willReturnCallback(fn (int $id) => $id === 42 ? $card : $dependentCard);
+		$this->cardMapper->method('findDependenciesForCards')->willReturnCallback(fn (array $ids) => $ids === [43] ? [43 => [44]] : ($ids === [44] ? [44 => [45]] : [42 => [44, 43]]));
+		$this->cardMapper->method('findDependsOnForCards')->willReturn([]);
+		$this->cardMapper->expects($this->once())->method('addDependency')->with(42, 43)->willReturn(true);
+		$this->stackMapper->method('find')->willReturn($stack);
+
+		$result = $this->cardService->assignDependentCard(42, 43);
+		$this->assertEquals([44, 43], $result->getDependentCards());
 	}
 
 	public function testAssignDependentCardPermissionDenied() {

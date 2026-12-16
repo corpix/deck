@@ -22,6 +22,7 @@ use OCA\Deck\Db\StackMapper;
 use OCA\Deck\Event\CardCreatedEvent;
 use OCA\Deck\Event\CardDeletedEvent;
 use OCA\Deck\Event\CardUpdatedEvent;
+use OCA\Deck\Exceptions\ConflictException;
 use OCA\Deck\Model\CardDetails;
 use OCA\Deck\Model\OptionalNullableValue;
 use OCA\Deck\NoPermissionException;
@@ -835,6 +836,8 @@ class CardService {
 			throw new StatusException('Operation not allowed. The dependent card is archived.');
 		}
 
+		$this->assertNoDependencyLoop($cardId, $dependentCardId);
+
 		if ($this->cardMapper->addDependency($cardId, $dependentCardId)) {
 			$this->changeHelper->cardChanged($cardId);
 			$this->changeHelper->cardChanged($dependentCardId);
@@ -881,5 +884,52 @@ class CardService {
 
 		[$card] = $this->enrichCards([$card]);
 		return $card;
+	}
+
+	/**
+	 * Adding an edge from $cardId to $dependentCardId closes a loop when the
+	 * dependent card can already reach the card by following dependencies
+	 * downstream.
+	 *
+	 * @throws ConflictException when the edge would close a loop, carrying the
+	 *                           loop path as a list of card ids starting at the
+	 *                           dependent card and ending at the card
+	 */
+	private function assertNoDependencyLoop(int $cardId, int $dependentCardId): void {
+		if ($cardId === $dependentCardId) {
+			throw new ConflictException('Dependency loops are not allowed.', [$cardId]);
+		}
+
+		$visited = [$dependentCardId => true];
+		// Maps each visited card to the card it was reached from, for loop path reporting
+		$parent = [];
+		$frontier = [$dependentCardId];
+
+		while ($frontier !== []) {
+			$dependenciesByCard = $this->cardMapper->findDependenciesForCards($frontier);
+			$nextFrontier = [];
+
+			foreach ($frontier as $current) {
+				foreach ($dependenciesByCard[$current] ?? [] as $next) {
+					if ($next === $cardId) {
+						// Reconstruct the loop path from the dependent card to the card
+						$path = [$cardId];
+						for ($at = $current; $at !== $dependentCardId; $at = $parent[$at]) {
+							$path[] = $at;
+						}
+						$path[] = $dependentCardId;
+						throw new ConflictException('Dependency loops are not allowed.', array_reverse($path));
+					}
+
+					if (!isset($visited[$next])) {
+						$visited[$next] = true;
+						$parent[$next] = $current;
+						$nextFrontier[] = $next;
+					}
+				}
+			}
+
+			$frontier = $nextFrontier;
+		}
 	}
 }
