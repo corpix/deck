@@ -107,145 +107,176 @@
 
 						<template #default>
 							<div class="filter">
-								<h3>{{ t('deck', 'Filter by tag') }}</h3>
-								<div v-for="label in labelsSorted" :key="label.id" class="filter--item">
-									<input
-										:id="label.id"
-										v-model="filter.tags"
-										type="checkbox"
-										class="checkbox"
-										:value="label.id"
-										@change="setFilter">
-									<label :for="label.id"><span class="label" :style="labelStyle(label)">{{ label.title }}</span></label>
+								<!-- Action row: clear sits at the inline end, right below the filter trigger.
+									Kept as a flex row so further actions can be added next to it. -->
+								<div class="filter--header">
+									<NcButton
+										:title="t('deck', 'Clear filter')"
+										:aria-label="t('deck', 'Clear filter')"
+										:disabled="!isFilterActive"
+										variant="tertiary"
+										@click="clearFilter">
+										<template #icon>
+											<FilterOffIcon :size="20" decorative />
+										</template>
+									</NcButton>
 								</div>
+								<!-- Groups read right-to-left: tag, assigned user, status, due date.
+									DOM order is reversed instead of using row-reverse, so the tag
+									column stays next to the filter trigger in RTL locales too. -->
+								<div class="filter--groups">
+									<div class="filter--group">
+										<h3>{{ t('deck', 'Filter by due date') }}</h3>
+										<div class="filter--list">
+											<div class="filter--item">
+												<input
+													id="overdue"
+													v-model="filter.due"
+													type="radio"
+													class="radio"
+													value="overdue"
+													@change="setFilter"
+													@click="beforeSetFilter">
+												<label for="overdue">{{ t('deck', 'Overdue') }}</label>
+											</div>
 
-								<h3>{{ t('deck', 'Filter by assigned user') }}</h3>
-								<div class="filter--item">
-									<input
-										id="unassigned"
-										v-model="filter.unassigned"
-										type="checkbox"
-										class="checkbox"
-										value="unassigned"
-										@change="setFilter"
-										@click="beforeSetFilter">
-									<label for="unassigned">{{ t('deck', 'Unassigned') }}</label>
-								</div>
-								<div v-for="user in board.users" :key="user.uid" class="filter--item">
-									<input
-										:id="user.uid"
-										v-model="filter.users"
-										type="checkbox"
-										class="checkbox"
-										:value="user.uid"
-										@change="setFilter">
-									<label :for="user.uid"><NcAvatar
-										:user="user.uid"
-										:size="24"
-										:disableMenu="true"
-										:hideStatus="true" /> {{ user.displayname }}</label>
-								</div>
+											<div class="filter--item">
+												<input
+													id="dueToday"
+													v-model="filter.due"
+													type="radio"
+													class="radio"
+													value="dueToday"
+													@change="setFilter"
+													@click="beforeSetFilter">
+												<label for="dueToday">{{ t('deck', 'Next 24 hours') }}</label>
+											</div>
 
-								<h3>{{ t('deck', 'Filter by status') }}</h3>
-								<div class="filter--item">
-									<input
-										id="filter-option-both"
-										v-model="filter.completed"
-										type="radio"
-										class="radio"
-										value="both"
-										@change="setFilter"
-										@click="beforeSetFilter">
-									<label for="filter-option-both">{{ t('deck', 'Open and completed') }}</label>
-								</div>
-								<div class="filter--item">
-									<input
-										id="filter-option-open"
-										v-model="filter.completed"
-										type="radio"
-										class="radio"
-										value="open"
-										@change="setFilter"
-										@click="beforeSetFilter">
-									<label for="filter-option-open">{{ t('deck', 'Open') }}</label>
-								</div>
+											<div class="filter--item">
+												<input
+													id="dueWeek"
+													v-model="filter.due"
+													type="radio"
+													class="radio"
+													value="dueWeek"
+													@change="setFilter"
+													@click="beforeSetFilter">
+												<label for="dueWeek">{{ t('deck', 'Next 7 days') }}</label>
+											</div>
 
-								<div class="filter--item">
-									<input
-										id="filter-option-completed"
-										v-model="filter.completed"
-										type="radio"
-										class="radio"
-										value="completed"
-										@change="setFilter"
-										@click="beforeSetFilter">
-									<label for="filter-option-completed">{{ t('deck', 'Completed') }}</label>
-								</div>
+											<div class="filter--item">
+												<input
+													id="dueMonth"
+													v-model="filter.due"
+													type="radio"
+													class="radio"
+													value="dueMonth"
+													@change="setFilter"
+													@click="beforeSetFilter">
+												<label for="dueMonth">{{ t('deck', 'Next 30 days') }}</label>
+											</div>
 
-								<h3>{{ t('deck', 'Filter by due date') }}</h3>
-								<div class="filter--item">
-									<input
-										id="overdue"
-										v-model="filter.due"
-										type="radio"
-										class="radio"
-										value="overdue"
-										@change="setFilter"
-										@click="beforeSetFilter">
-									<label for="overdue">{{ t('deck', 'Overdue') }}</label>
-								</div>
+											<div class="filter--item">
+												<input
+													id="noDue"
+													v-model="filter.due"
+													type="radio"
+													class="radio"
+													value="noDue"
+													@change="setFilter"
+													@click="beforeSetFilter">
+												<label for="noDue">{{ t('deck', 'No due date') }}</label>
+											</div>
+										</div>
+									</div>
 
-								<div class="filter--item">
-									<input
-										id="dueToday"
-										v-model="filter.due"
-										type="radio"
-										class="radio"
-										value="dueToday"
-										@change="setFilter"
-										@click="beforeSetFilter">
-									<label for="dueToday">{{ t('deck', 'Next 24 hours') }}</label>
-								</div>
+									<div class="filter--group">
+										<h3>{{ t('deck', 'Filter by status') }}</h3>
+										<div class="filter--list">
+											<div class="filter--item">
+												<input
+													id="filter-option-both"
+													v-model="filter.completed"
+													type="radio"
+													class="radio"
+													value="both"
+													@change="setFilter"
+													@click="beforeSetFilter">
+												<label for="filter-option-both">{{ t('deck', 'Open and completed') }}</label>
+											</div>
+											<div class="filter--item">
+												<input
+													id="filter-option-open"
+													v-model="filter.completed"
+													type="radio"
+													class="radio"
+													value="open"
+													@change="setFilter"
+													@click="beforeSetFilter">
+												<label for="filter-option-open">{{ t('deck', 'Open') }}</label>
+											</div>
 
-								<div class="filter--item">
-									<input
-										id="dueWeek"
-										v-model="filter.due"
-										type="radio"
-										class="radio"
-										value="dueWeek"
-										@change="setFilter"
-										@click="beforeSetFilter">
-									<label for="dueWeek">{{ t('deck', 'Next 7 days') }}</label>
-								</div>
+											<div class="filter--item">
+												<input
+													id="filter-option-completed"
+													v-model="filter.completed"
+													type="radio"
+													class="radio"
+													value="completed"
+													@change="setFilter"
+													@click="beforeSetFilter">
+												<label for="filter-option-completed">{{ t('deck', 'Completed') }}</label>
+											</div>
+										</div>
+									</div>
 
-								<div class="filter--item">
-									<input
-										id="dueMonth"
-										v-model="filter.due"
-										type="radio"
-										class="radio"
-										value="dueMonth"
-										@change="setFilter"
-										@click="beforeSetFilter">
-									<label for="dueMonth">{{ t('deck', 'Next 30 days') }}</label>
-								</div>
+									<div class="filter--group">
+										<h3>{{ t('deck', 'Filter by assigned user') }}</h3>
+										<div class="filter--list">
+											<div class="filter--item">
+												<input
+													id="unassigned"
+													v-model="filter.unassigned"
+													type="checkbox"
+													class="checkbox"
+													value="unassigned"
+													@change="setFilter"
+													@click="beforeSetFilter">
+												<label for="unassigned">{{ t('deck', 'Unassigned') }}</label>
+											</div>
+											<div v-for="user in board.users" :key="user.uid" class="filter--item">
+												<input
+													:id="user.uid"
+													v-model="filter.users"
+													type="checkbox"
+													class="checkbox"
+													:value="user.uid"
+													@change="setFilter">
+												<label :for="user.uid"><NcAvatar
+													:user="user.uid"
+													:size="24"
+													:disableMenu="true"
+													:hideStatus="true" /> {{ user.displayname }}</label>
+											</div>
+										</div>
+									</div>
 
-								<div class="filter--item">
-									<input
-										id="noDue"
-										v-model="filter.due"
-										type="radio"
-										class="radio"
-										value="noDue"
-										@change="setFilter"
-										@click="beforeSetFilter">
-									<label for="noDue">{{ t('deck', 'No due date') }}</label>
+									<div class="filter--group">
+										<h3>{{ t('deck', 'Filter by tag') }}</h3>
+										<div class="filter--list">
+											<div v-for="label in labelsSorted" :key="label.id" class="filter--item">
+												<input
+													:id="label.id"
+													v-model="filter.tags"
+													type="checkbox"
+													class="checkbox"
+													:value="label.id"
+													@change="setFilter">
+												<label :for="label.id"><span class="label" :style="labelStyle(label)">{{ label.title }}</span></label>
+											</div>
+										</div>
+									</div>
 								</div>
-
-								<NcButton :disabled="!isFilterActive" :wide="true" @click="clearFilter">
-									{{ t('deck', 'Clear filter') }}
-								</NcButton>
 							</div>
 						</template>
 					</NcPopover>
@@ -734,16 +765,39 @@ export default {
 	}
 
 	.filter {
-		width: 240px;
-		max-height: calc(100vh - 150px);
-		position: relative;
-		overflow: auto;
+		width: 640px;
+		max-width: calc(100vw - 2 * var(--default-grid-baseline));
 		padding: 8px;
 	}
 
 	.filter h3 {
 		margin-top: 0px;
 		margin-bottom: 5px;
+	}
+
+	.filter--header {
+		display: flex;
+		justify-content: flex-end;
+		gap: var(--default-grid-baseline);
+		margin-bottom: var(--default-grid-baseline);
+	}
+
+	.filter--groups {
+		display: flex;
+		align-items: flex-start;
+		gap: calc(var(--default-grid-baseline) * 4);
+	}
+
+	.filter--group {
+		flex: 1 1 0;
+		min-width: 0;
+	}
+
+	// Each column scrolls on its own so a large tag or user list grows the
+	// scrollbar, not the popover.
+	.filter--list {
+		max-height: 280px;
+		overflow-y: auto;
 	}
 
 	.filter-button {
