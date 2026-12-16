@@ -785,7 +785,7 @@ export default {
 	}
 
 	.filter {
-		width: 640px;
+		width: 1200px;
 		max-width: calc(100vw - 2 * var(--default-grid-baseline));
 		padding: 8px;
 	}
@@ -816,7 +816,7 @@ export default {
 	// Each column scrolls on its own so a large tag or user list grows the
 	// scrollbar, not the popover.
 	.filter--list {
-		max-height: 280px;
+		max-height: min(400px, 50vh);
 		overflow-y: auto;
 	}
 
