@@ -6,6 +6,7 @@ css/vendor.css
 cypress/videos/
 tests/integration/vendor/
 tests/.phpunit.result.cache
+/result
 vendor/
 .php_cs.cache
 \.idea/
