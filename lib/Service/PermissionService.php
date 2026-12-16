@@ -169,6 +169,31 @@ class PermissionService {
 	 *
 	 * @throws NoPermissionException
 	 */
+	/**
+	 * A dependency edge connects two cards and is co-owned by them: it can be
+	 * created or removed by anyone who may edit at least one of the two cards
+	 * and read the other.
+	 *
+	 * @throws NoPermissionException
+	 */
+	public function checkDependencyPermission(IPermissionMapper $mapper, int $cardId, int $dependentCardId): bool {
+		try {
+			$this->checkPermission($mapper, $cardId, Acl::PERMISSION_EDIT);
+			$this->checkPermission($mapper, $dependentCardId, Acl::PERMISSION_READ);
+			return true;
+		} catch (NoPermissionException $e) {
+			// Authority may come from either end of the edge
+		}
+
+		try {
+			$this->checkPermission($mapper, $dependentCardId, Acl::PERMISSION_EDIT);
+			$this->checkPermission($mapper, $cardId, Acl::PERMISSION_READ);
+			return true;
+		} catch (NoPermissionException $e) {
+			throw new NoPermissionException('Permission denied');
+		}
+	}
+
 	public function checkPermission(?IPermissionMapper $mapper, $id, int $permission, $userId = null, bool $allowDeletedCard = false, bool $allowDeletedBoard = false): bool {
 		$boardId = (int)$id;
 		if ($mapper instanceof IPermissionMapper && !($mapper instanceof BoardMapper)) {

@@ -674,6 +674,35 @@ class CardMapper extends QBMapper implements IPermissionMapper {
 		return $result;
 	}
 
+	/**
+	 * Find the cards the given cards depend on (upstream dependencies).
+	 * Maps a dependent card id to the list of card ids it depends on.
+	 *
+	 * @param int[] $cardIds
+	 * @return array<int, int[]>
+	 */
+	public function findDependsOnForCards(array $cardIds): array {
+		if ($cardIds === []) {
+			return [];
+		}
+
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('card_id', 'dependent_card_id')
+			->from('deck_dependent_cards')
+			->where($qb->expr()->in('dependent_card_id', $qb->createNamedParameter($cardIds, IQueryBuilder::PARAM_INT_ARRAY)))
+			->orderBy('dependent_card_id')
+			->addOrderBy('card_id');
+
+		$result = [];
+		$queryResult = $qb->executeQuery();
+		while ($row = $queryResult->fetch()) {
+			$dependentCardId = (int)$row['dependent_card_id'];
+			$result[$dependentCardId][] = (int)$row['card_id'];
+		}
+
+		return $result;
+	}
+
 	public function addDependency(int $cardId, int $dependentCardId): bool {
 		if ($this->hasDependency($cardId, $dependentCardId)) {
 			return false;

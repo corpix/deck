@@ -105,6 +105,7 @@ class CardService {
 		$assignedLabels = $this->labelMapper->findAssignedLabelsForCards($cardIds);
 		$assignedUsers = $this->assignedUsersMapper->findIn($cardIds);
 		$dependenciesByCard = $this->cardMapper->findDependenciesForCards($cardIds);
+		$dependsOnByCard = $this->cardMapper->findDependsOnForCards($cardIds);
 
 		// Pre-group labels and users by card ID
 		$labelsByCard = [];
@@ -120,6 +121,7 @@ class CardService {
 			$card->setLabels($labelsByCard[$card->getId()] ?? []);
 			$card->setAssignedUsers($usersByCard[$card->getId()] ?? []);
 			$card->setDependentCards($dependenciesByCard[$card->getId()] ?? []);
+			$card->setDependsOn($dependsOnByCard[$card->getId()] ?? []);
 		}
 
 		return array_map(
@@ -813,11 +815,14 @@ class CardService {
 	 * @throws BadRequestException
 	 */
 	public function assignDependentCard(int $cardId, int $dependentCardId): Card {
-		$this->permissionService->checkPermission($this->cardMapper, $cardId, Acl::PERMISSION_EDIT);
-		$this->permissionService->checkPermission($this->cardMapper, $dependentCardId, Acl::PERMISSION_READ);
+		$this->permissionService->checkDependencyPermission($this->cardMapper, $cardId, $dependentCardId);
 
 		if ($this->boardService->isArchived($this->cardMapper, $cardId)) {
 			throw new StatusException('Operation not allowed. This board is archived.');
+		}
+
+		if ($this->boardService->isArchived($this->cardMapper, $dependentCardId)) {
+			throw new StatusException('Operation not allowed. The dependent card is archived.');
 		}
 
 		$card = $this->cardMapper->find($cardId);
@@ -825,8 +830,14 @@ class CardService {
 			throw new StatusException('Operation not allowed. This card is archived.');
 		}
 
+		$dependentCard = $this->cardMapper->find($dependentCardId);
+		if ($dependentCard->getArchived()) {
+			throw new StatusException('Operation not allowed. The dependent card is archived.');
+		}
+
 		if ($this->cardMapper->addDependency($cardId, $dependentCardId)) {
 			$this->changeHelper->cardChanged($cardId);
+			$this->changeHelper->cardChanged($dependentCardId);
 			$this->activityManager->triggerEvent(ActivityManager::DECK_OBJECT_CARD, $card, ActivityManager::SUBJECT_CARD_UPDATE);
 		}
 
@@ -842,11 +853,14 @@ class CardService {
 	 * @throws BadRequestException
 	 */
 	public function removeDependentCard(int $cardId, int $dependentCardId): Card {
-		$this->permissionService->checkPermission($this->cardMapper, $cardId, Acl::PERMISSION_EDIT);
-		$this->permissionService->checkPermission($this->cardMapper, $dependentCardId, Acl::PERMISSION_READ);
+		$this->permissionService->checkDependencyPermission($this->cardMapper, $cardId, $dependentCardId);
 
 		if ($this->boardService->isArchived($this->cardMapper, $cardId)) {
 			throw new StatusException('Operation not allowed. This board is archived.');
+		}
+
+		if ($this->boardService->isArchived($this->cardMapper, $dependentCardId)) {
+			throw new StatusException('Operation not allowed. The dependent card is archived.');
 		}
 
 		$card = $this->cardMapper->find($cardId);
@@ -854,8 +868,14 @@ class CardService {
 			throw new StatusException('Operation not allowed. This card is archived.');
 		}
 
+		$dependentCard = $this->cardMapper->find($dependentCardId);
+		if ($dependentCard->getArchived()) {
+			throw new StatusException('Operation not allowed. The dependent card is archived.');
+		}
+
 		if ($this->cardMapper->removeDependency($cardId, $dependentCardId)) {
 			$this->changeHelper->cardChanged($cardId);
+			$this->changeHelper->cardChanged($dependentCardId);
 			$this->activityManager->triggerEvent(ActivityManager::DECK_OBJECT_CARD, $card, ActivityManager::SUBJECT_CARD_UPDATE);
 		}
 

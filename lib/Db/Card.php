@@ -94,6 +94,7 @@ class Card extends RelationalEntity {
 	protected $commentsUnread = 0;
 	protected $commentsCount = 0;
 	protected ?array $dependentCards = null;
+	protected ?array $dependsOn = null;
 
 	protected $relatedStack = null;
 	protected $relatedBoard = null;
@@ -118,6 +119,7 @@ class Card extends RelationalEntity {
 		$this->addType('duedate', 'datetime');
 		$this->addType('startdate', 'datetime');
 		$this->addRelation('dependentCards');
+		$this->addRelation('dependsOn');
 		$this->addRelation('labels');
 		$this->addRelation('assignedUsers');
 		$this->addRelation('attachments');

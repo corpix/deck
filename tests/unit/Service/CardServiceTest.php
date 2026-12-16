@@ -39,6 +39,7 @@ use OCA\Deck\Db\StackMapper;
 use OCA\Deck\Event\CardUpdatedEvent;
 use OCA\Deck\Model\CardDetails;
 use OCA\Deck\Model\OptionalNullableValue;
+use OCA\Deck\NoPermissionException;
 use OCA\Deck\Notification\NotificationHelper;
 use OCA\Deck\StatusException;
 use OCA\Deck\Validators\CardServiceValidator;
@@ -217,6 +218,7 @@ class CardServiceTest extends TestCase {
 		$cardExpected->setRelatedStack($stackMock);
 		$cardExpected->setLabels([]);
 		$cardExpected->setDependentCards([]);
+		$cardExpected->setDependsOn([]);
 		$expected = new CardDetails($cardExpected);
 
 		$actual = $this->cardService->find(123);
@@ -894,19 +896,26 @@ class CardServiceTest extends TestCase {
 			'title' => 'Card title',
 			'stackId' => 234,
 		]);
+		$dependentCard = Card::fromParams([
+			'id' => 43,
+			'title' => 'Dependent card',
+			'stackId' => 234,
+		]);
 		$stack = Stack::fromParams([
 			'id' => 234,
 			'boardId' => 1337,
 		]);
-		$this->cardMapper->expects($this->once())->method('find')->willReturn($card);
+		$this->cardMapper->method('find')->willReturnCallback(fn (int $id) => $id === 42 ? $card : $dependentCard);
 		$this->cardMapper->expects($this->once())->method('addDependency')->with(42, 43)->willReturn(true);
-		$this->cardMapper->expects($this->once())->method('findDependenciesForCards')->with([42])->willReturn([42 => [44, 43]]);
+		$this->cardMapper->method('findDependenciesForCards')->willReturnCallback(fn (array $ids) => $ids === [42] ? [42 => [44, 43]] : []);
+		$this->cardMapper->method('findDependsOnForCards')->willReturn([]);
 		$this->stackMapper->expects($this->once())
 			->method('find')
 			->with(234)
 			->willReturn($stack);
 		$result = $this->cardService->assignDependentCard(42, 43);
 		$this->assertEquals([44, 43], $result->getDependentCards());
+		$this->assertEquals([], $result->getDependsOn());
 	}
 
 	public function testRemoveDependentCard() {
@@ -915,19 +924,40 @@ class CardServiceTest extends TestCase {
 			'title' => 'Card title',
 			'stackId' => 234,
 		]);
+		$dependentCard = Card::fromParams([
+			'id' => 43,
+			'title' => 'Dependent card',
+			'stackId' => 234,
+		]);
 		$stack = Stack::fromParams([
 			'id' => 234,
 			'boardId' => 1337,
 		]);
-		$this->cardMapper->expects($this->once())->method('find')->willReturn($card);
+		$this->cardMapper->method('find')->willReturnCallback(fn (int $id) => $id === 42 ? $card : $dependentCard);
 		$this->cardMapper->expects($this->once())->method('removeDependency')->with(42, 43)->willReturn(true);
-		$this->cardMapper->expects($this->once())->method('findDependenciesForCards')->with([42])->willReturn([42 => [44]]);
+		$this->cardMapper->method('findDependenciesForCards')->willReturnCallback(fn (array $ids) => $ids === [42] ? [42 => [44]] : []);
+		$this->cardMapper->method('findDependsOnForCards')->willReturn([42 => [43]]);
 		$this->stackMapper->expects($this->once())
 			->method('find')
 			->with(234)
 			->willReturn($stack);
 		$result = $this->cardService->removeDependentCard(42, 43);
 		$this->assertEquals([44], $result->getDependentCards());
+		$this->assertEquals([43], $result->getDependsOn());
+	}
+
+	public function testAssignDependentCardPermissionDenied() {
+		$card = Card::fromParams([
+			'id' => 42,
+			'title' => 'Card title',
+			'stackId' => 234,
+		]);
+		$this->cardMapper->method('find')->willReturn($card);
+		$this->permissionService->method('checkDependencyPermission')
+			->willThrowException(new NoPermissionException('Permission denied'));
+
+		$this->expectException(NoPermissionException::class);
+		$this->cardService->assignDependentCard(42, 43);
 	}
 
 	/**

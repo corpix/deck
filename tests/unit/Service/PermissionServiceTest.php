@@ -222,8 +222,7 @@ class PermissionServiceTest extends \Test\TestCase {
 	}
 
 	/** @dataProvider dataCheckPermission */
-	public function testCheckPermission($boardId, $permission, $result, $owner = 'foo') {
-		// Setup mapper
+	public function testCheckPermission($boardId, $permission, $result, $owner = 'foo') {		// Setup mapper
 		$mapper = $this->getMockBuilder(IPermissionMapper::class)->getMock();
 
 		// board owner
@@ -295,6 +294,44 @@ class PermissionServiceTest extends \Test\TestCase {
 		$acl->setPermissionShare($share);
 		$acl->setPermissionManage($manage);
 		return $acl;
+	}
+
+	public function testCheckDependencyPermissionWithEditOnFirstEnd() {
+		// card 42 lives on board 2 (admin may edit), card 43 on board 1 (read only)
+		$mapper = $this->createMapperForDependencyCheck(2, 1);
+		$this->assertTrue($this->service->checkDependencyPermission($mapper, 42, 43));
+	}
+
+	public function testCheckDependencyPermissionWithEditOnSecondEnd() {
+		// card 42 lives on board 1 (read only), card 43 on board 2 (admin may edit)
+		$mapper = $this->createMapperForDependencyCheck(1, 2);
+		$this->assertTrue($this->service->checkDependencyPermission($mapper, 42, 43));
+	}
+
+	public function testCheckDependencyPermissionWithoutEdit() {
+		// both cards live on board 1, admin may only read
+		$mapper = $this->createMapperForDependencyCheck(1, 1);
+		$this->expectException(NoPermissionException::class);
+		$this->service->checkDependencyPermission($mapper, 42, 43);
+	}
+
+	private function createMapperForDependencyCheck(int $boardOfFirstCard, int $boardOfSecondCard): IPermissionMapper {
+		$mapper = $this->getMockBuilder(IPermissionMapper::class)->getMock();
+		$mapper->method('findBoardId')->willReturnCallback(fn (int $id) => $id === 42 ? $boardOfFirstCard : $boardOfSecondCard);
+
+		$boards = [];
+		foreach (array_unique([$boardOfFirstCard, $boardOfSecondCard]) as $boardId) {
+			$board = new Board();
+			$board->setId($boardId);
+			$board->setOwner('foo');
+			$board->setAcl($this->getAcls($boardId));
+			$boards[$boardId] = $board;
+		}
+		$this->boardMapper->method('find')->willReturnCallback(fn (int $id) => $boards[$id]);
+		$this->aclMapper->method('findAll')->willReturnCallback(fn (int $boardId) => $this->getAcls($boardId));
+		$this->shareManager->method('sharingDisabledForUser')->willReturn(false);
+
+		return $mapper;
 	}
 
 	private function getAcls($boardId) {
