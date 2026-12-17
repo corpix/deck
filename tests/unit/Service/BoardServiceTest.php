@@ -239,12 +239,12 @@ class BoardServiceTest extends TestCase {
 			->method('insert')
 			->willReturnCallback(fn (Board $b) => $b);
 		$this->permissionService->method('canCreate')->willReturn(true);
-		// MYBOARD is taken, so the key gets a -2 suffix
+		// MYBOARD is taken, so a number is appended to the key
 		$this->boardMapper->method('keyExists')
 			->willReturnCallback(fn (string $key) => $key === 'MYBOARD');
 		$b = $this->service->create('MyBoard', 'admin', '00ff00');
 
-		$this->assertEquals('MYBOARD-2', $b->getKey());
+		$this->assertEquals('MYBOARD2', $b->getKey());
 	}
 
 	public function testUpdateKey() {

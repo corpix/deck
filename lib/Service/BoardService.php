@@ -571,8 +571,9 @@ class BoardService {
 		$key = $base;
 		$suffix = 2;
 		while ($this->boardMapper->keyExists($key)) {
-			$extension = '-' . $suffix;
-			$key = mb_substr($base, 0, BoardKey::MAX_LENGTH - strlen($extension)) . $extension;
+			// Numbers are appended without a dash: dashes would make the
+			// resulting key unparseable as NAME-N
+			$key = mb_substr($base, 0, BoardKey::MAX_LENGTH - strlen((string)$suffix)) . $suffix;
 			$suffix++;
 		}
 

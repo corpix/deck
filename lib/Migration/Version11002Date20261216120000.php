@@ -62,8 +62,9 @@ class Version11002Date20261216120000 extends SimpleMigrationStep {
 			$base = $key;
 			$suffix = 2;
 			while (isset($used[$key])) {
-				$extension = '-' . $suffix;
-				$key = mb_substr($base, 0, BoardKey::MAX_LENGTH - strlen($extension)) . $extension;
+				// Numbers are appended without a dash: dashes would make the
+				// resulting key unparseable as NAME-N
+				$key = mb_substr($base, 0, BoardKey::MAX_LENGTH - strlen((string)$suffix)) . $suffix;
 				$suffix++;
 			}
 			$used[$key] = true;
