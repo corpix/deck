@@ -22,7 +22,7 @@
 		<div v-else-if="board" class="board-title">
 			<div :style="{backgroundColor: '#' + board.color}" class="board-bullet" />
 			<h2 dir="auto">
-				{{ board.title }}
+				{{ board.key ?? board.title }}
 			</h2>
 			<p v-if="showArchived">
 				({{ t('deck', 'Archived cards') }})
