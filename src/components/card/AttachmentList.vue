@@ -239,11 +239,43 @@ export default {
 		},
 	},
 
+	mounted() {
+		document.addEventListener('paste', this.handlePaste)
+	},
+
+	beforeUnmount() {
+		document.removeEventListener('paste', this.handlePaste)
+	},
+
 	methods: {
 		...mapActions(useAttachmentStore, [
 			'fetchAttachments',
 			'unshareAttachment',
 		]),
+
+		handlePaste(event) {
+			if (event.defaultPrevented || this.selectable || this.isReadOnly || !this.canUploadLocalFiles || this.$el.offsetParent === null) {
+				return
+			}
+			const target = event.target
+			if (target?.isContentEditable || target?.closest?.('input, textarea, [role="textbox"]')) {
+				return
+			}
+			const images = Array.from(event.clipboardData?.items ?? [])
+				.filter((item) => item.kind === 'file' && item.type.startsWith('image/'))
+				.map((item) => item.getAsFile())
+				.filter(Boolean)
+			if (images.length === 0) {
+				return
+			}
+			event.preventDefault()
+			const stamp = Date.now()
+			for (const [index, image] of images.entries()) {
+				const extension = image.name.match(/\.([a-z0-9]+)$/i)?.[1] ?? image.type.split('/')[1].split('+')[0]
+				const file = new File([image], `Pasted-image-${stamp}-${index + 1}.${extension}`, { type: image.type, lastModified: image.lastModified })
+				this.onLocalAttachmentSelected(file, 'file')
+			}
+		},
 
 		handleUploadFile(event) {
 			const files = event.target.files ?? []
