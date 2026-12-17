@@ -240,11 +240,11 @@ export default {
 	},
 
 	mounted() {
-		document.addEventListener('paste', this.handlePaste)
+		document.addEventListener('paste', this.handlePaste, true)
 	},
 
 	beforeUnmount() {
-		document.removeEventListener('paste', this.handlePaste)
+		document.removeEventListener('paste', this.handlePaste, true)
 	},
 
 	methods: {
@@ -258,7 +258,8 @@ export default {
 				return
 			}
 			const target = event.target
-			if (target?.isContentEditable || target?.closest?.('input, textarea, [role="textbox"]')) {
+			const fromHiddenDetails = target?.closest?.('#tab-details[aria-hidden="true"]')
+			if (!fromHiddenDetails && (target?.isContentEditable || target?.closest?.('input, textarea, [role="textbox"]'))) {
 				return
 			}
 			const images = Array.from(event.clipboardData?.items ?? [])
@@ -269,6 +270,10 @@ export default {
 				return
 			}
 			event.preventDefault()
+			if (fromHiddenDetails) {
+				// Text handles paste on the editor even when its sidebar panel is hidden.
+				event.stopPropagation()
+			}
 			const stamp = Date.now()
 			for (const [index, image] of images.entries()) {
 				const extension = image.name.match(/\.([a-z0-9]+)$/i)?.[1] ?? image.type.split('/')[1].split('+')[0]

@@ -81,3 +81,18 @@ it.each([
 	expect(event.preventDefault).not.toHaveBeenCalled()
 	expect(context.onLocalAttachmentSelected).not.toHaveBeenCalled()
 })
+
+it('intercepts image paste before a focused editor in the hidden Details tab can handle it', () => {
+	const { context, event } = clipboard()
+	event.target = {
+		isContentEditable: true,
+		closest: jest.fn().mockImplementation((selector) => selector === '#tab-details[aria-hidden="true"]' ? {} : null),
+	}
+	event.stopPropagation = jest.fn()
+
+	AttachmentList.methods.handlePaste.call(context, event)
+
+	expect(event.preventDefault).toHaveBeenCalledTimes(1)
+	expect(event.stopPropagation).toHaveBeenCalledTimes(1)
+	expect(context.onLocalAttachmentSelected).toHaveBeenCalledTimes(2)
+})
