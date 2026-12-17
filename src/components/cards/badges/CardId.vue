@@ -11,7 +11,7 @@
 
 <script>
 import { mapState } from 'pinia'
-import { useBoardStore } from '../../stores/board.js'
+import { useBoardStore } from '../../../stores/board.js'
 
 export default {
 	name: 'CardId',
