@@ -4,6 +4,7 @@
 -->
 <template>
 	<CardDetailEntry
+		v-if="visible"
 		:label="sectionLabel"
 		data-test="card-refs-section">
 		<template #icon>
@@ -14,7 +15,7 @@
 			{{ error }}
 		</NcNoteCard>
 
-		<div v-if="!loading" class="refs-groups">
+		<div class="refs-groups">
 			<div v-for="group in refGroups" :key="group.type" class="refs-group">
 				<button
 					class="refs-group__toggle"
@@ -103,6 +104,10 @@ export default defineComponent({
 	},
 
 	computed: {
+		visible() {
+			return !this.loading && (this.error !== null || this.refGroups.length > 0)
+		},
+
 		refGroups() {
 			const byType = new Map()
 			for (const ref of this.refs) {
