@@ -83,18 +83,32 @@
 			</template>
 			<CardSidebarTabActivity :card="currentCard" :isActive="activeTabId === 'timeline'" />
 		</NcAppSidebarTab>
+		<template #tertiary-actions>
+			<NcButton
+				v-if="cardKey"
+				type="button"
+				variant="tertiary"
+				:aria-label="t('deck', 'Copy card identifier')"
+				:title="t('deck', 'Copy card identifier')"
+				@click.stop="copyCardIdentifier">
+				<template #icon>
+					<ContentCopy :size="20" />
+				</template>
+			</NcButton>
+		</template>
 	</NcAppSidebar>
 </template>
 
 <script setup>
 import { getCapabilities } from '@nextcloud/capabilities'
-import { showError, showWarning } from '@nextcloud/dialogs'
-import { NcActionButton, NcAppSidebar, NcAppSidebarTab, NcUserBubble, useFormatRelativeTime, useFormatTime } from '@nextcloud/vue'
+import { showError, showSuccess, showWarning } from '@nextcloud/dialogs'
+import { NcActionButton, NcAppSidebar, NcAppSidebarTab, NcButton, NcUserBubble, useFormatRelativeTime, useFormatTime } from '@nextcloud/vue'
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { NcReferenceList } from '@nextcloud/vue/components/NcRichText'
 import CommentIcon from 'vue-material-design-icons/Comment.vue'
 import CommentOutlineIcon from 'vue-material-design-icons/CommentOutline.vue'
+import ContentCopy from 'vue-material-design-icons/ContentCopy.vue'
 import HomeIcon from 'vue-material-design-icons/Home.vue'
 import HomeOutlineIcon from 'vue-material-design-icons/HomeOutline.vue'
 import ActivityIcon from 'vue-material-design-icons/LightningBolt.vue'
@@ -200,13 +214,32 @@ const cardDetailsInModal = computed({
 	},
 })
 
+const cardKey = computed(() => {
+	const boardKey = boardStore.currentBoard?.key ?? currentCard.value?.key
+	if (!boardKey || !Number.isInteger(currentCard.value?.id)) {
+		return null
+	}
+	return `${boardKey}-${currentCard.value.id}`
+})
+
 const displayTitle = computed(() => {
 	if (isEditingTitle.value) {
 		return titleEditing.value
 	}
+	const key = cardKey.value
 	const reference = currentCard.value.referenceData
-	return reference ? reference.openGraphObject.name : currentCard.value.title
+	const base = reference ? reference.openGraphObject.name : currentCard.value.title
+	return key ? `${key} ${base}` : base
 })
+
+async function copyCardIdentifier() {
+	try {
+		await navigator.clipboard.writeText(`${cardKey.value}: ${currentCard.value.title}`)
+		showSuccess(t('deck', 'Card identifier copied'))
+	} catch (error) {
+		showError(t('deck', 'The card identifier could not be copied'))
+	}
+}
 
 watch(() => currentCard.value?.title, (newTitle) => {
 	titleEditing.value = newTitle ?? ''
@@ -240,9 +273,13 @@ function handleSubmitTitle() {
 		return
 	}
 	isEditingTitle.value = false
+	// The displayed title carries the card key prefix; never store it
+	const title = cardKey.value
+		? titleEditing.value.replace(new RegExp(`^${cardKey.value}\\s+`), '')
+		: titleEditing.value
 	cardStore.updateCardTitle({
 		...currentCard.value,
-		title: titleEditing.value,
+		title,
 	})
 }
 
