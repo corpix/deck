@@ -46,6 +46,11 @@ class ExceptionMiddleware extends Middleware {
 			throw $exception;
 		}
 
+		if ($exception instanceof OCSException) {
+			// Let the OCSMiddleware convert these into proper OCS envelopes.
+			throw $exception;
+		}
+
 		$debugMode = $this->config->getSystemValue('debug', false);
 		$exceptionMessage = $debugMode !== true
 			? 'Internal server error: Please contact the server administrator if this error reappears multiple times, please include the request ID "' . $this->request->getId() . '" below in your report.'
