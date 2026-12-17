@@ -127,6 +127,8 @@ class PageController extends Controller {
 	/**
 	 * Resolve a card key like QUEUE-42 to the card page.
 	 */
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
 	public function redirectToCardByKey(string $key): RedirectResponse {
 		try {
 			$card = $this->cardService->findByKey($key);
