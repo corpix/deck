@@ -38,8 +38,6 @@
 			@select="assignDependentCard"
 			@remove="removeDependentCard" />
 
-		<hr class="dependencies-separator">
-
 		<DependentCardsSelector
 			:card="card"
 			:canEdit="canEdit"
@@ -428,13 +426,5 @@ export default {
 
 .multiselect.multiselect--active:deep(.multiselect__tags-wrap) {
 	z-index: 0;
-}
-
-// Divides the downstream (dependent cards) and upstream (blocked by) sections
-.dependencies-separator {
-	border: none;
-	border-top: 1px solid var(--color-border);
-	margin: calc(var(--default-grid-baseline) * 2) 0;
-	width: 100%;
 }
 </style>
