@@ -5,11 +5,13 @@
 
 <template>
 	<div v-if="card" class="cardid">
-		<span>{{ card.key ?? `#${card.id}` }}</span>
+		<span>{{ displayId }}</span>
 	</div>
 </template>
 
 <script>
+import { mapState } from 'pinia'
+import { useBoardStore } from '../../stores/board.js'
 
 export default {
 	name: 'CardId',
@@ -17,6 +19,22 @@ export default {
 		card: {
 			type: Object,
 			default: null,
+		},
+	},
+
+	computed: {
+		...mapState(useBoardStore, {
+			currentBoardKey: (state) => state.currentBoard?.key ?? null,
+		}),
+
+		displayId() {
+			// The kanban view shows the current board's cards, so the board key
+			// from the store is authoritative; enriched cards may also carry it
+			const boardKey = this.currentBoardKey ?? this.card?.key
+			if (!boardKey || !Number.isInteger(this.card?.id)) {
+				return `#${this.card.id}`
+			}
+			return `${boardKey}-${this.card.id}`
 		},
 	},
 }
