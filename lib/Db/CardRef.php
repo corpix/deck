@@ -9,8 +9,6 @@ declare(strict_types=1);
 
 namespace OCA\Deck\Db;
 
-use OCP\AppFramework\Db\Entity;
-
 /**
  * An external artifact attached to a card, e.g. a gitea:commit.
  *
@@ -29,7 +27,7 @@ use OCP\AppFramework\Db\Entity;
  * @method int getCreatedAt()
  * @method void setCreatedAt(int $createdAt)
  */
-class CardRef extends Entity {
+class CardRef extends RelationalEntity {
 	protected $cardId;
 	protected $type;
 	protected $externalKey;
