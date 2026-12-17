@@ -5,11 +5,10 @@
 <template>
 	<div class="settings-tab">
 		<NcTextField
-			:modelValue="keyInput"
+			v-model="keyInput"
 			:label="t('deck', 'Board key')"
 			:placeholder="t('deck', 'e.g. QUEUE')"
-			:disabled="!canManage || saving"
-			@update:value="(value) => keyInput = value" />
+			:disabled="!canManage || saving" />
 		<p class="settings-hint">
 			{{ t('deck', 'Used in card identifiers like {example} for search and linking.', { example: (normalizedKeyInput || board.key || 'KEY') + '-42' }) }}
 		</p>
@@ -20,7 +19,7 @@
 			variant="primary"
 			:disabled="!keyChanged || saving"
 			@click="startSave">
-			{{ t('deck', 'Save key') }}
+			{{ t('deck', 'Save') }}
 		</NcButton>
 
 		<NcNoteCard v-if="error" type="error">
@@ -88,6 +87,14 @@ export default defineComponent({
 
 		keyChanged() {
 			return this.normalizedKeyInput !== (this.board.key ?? '')
+		},
+	},
+
+	watch: {
+		// Re-sync when the board object is replaced (e.g. after save or a
+		// session refresh) so the field does not keep a stale draft
+		'board.key': function() {
+			this.keyInput = this.board.key ?? ''
 		},
 	},
 
