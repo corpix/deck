@@ -34,7 +34,16 @@
 		</h5>
 
 		<div v-if="textAppAvailable" class="description__text">
-			<div ref="editor" />
+			<div ref="editor" @paste.capture="pasteImages" />
+			<div v-for="upload in failedImageUploads" :key="upload.src" class="description__upload-error">
+				<span>{{ t('deck', 'Image upload failed: {name}', { name: upload.file.name }) }}</span>
+				<NcButton @click="uploadPastedImage(upload)">
+					{{ t('deck', 'Retry') }}
+				</NcButton>
+				<NcButton @click="dismissImageUpload(upload)">
+					{{ t('deck', 'Dismiss') }}
+				</NcButton>
+			</div>
 		</div>
 		<template v-else>
 			<div
@@ -70,10 +79,11 @@
 </template>
 
 <script>
-import { showWarning } from '@nextcloud/dialogs'
+import { showError, showWarning } from '@nextcloud/dialogs'
 import { formatFileSize } from '@nextcloud/files'
+import { loadState } from '@nextcloud/initial-state'
 import { generateUrl } from '@nextcloud/router'
-import { NcActionButton, NcActions, NcModal } from '@nextcloud/vue'
+import { NcActionButton, NcActions, NcButton, NcModal } from '@nextcloud/vue'
 import MarkdownIt from 'markdown-it'
 import MarkdownItLinkAttributes from 'markdown-it-link-attributes'
 import MarkdownItTaskCheckbox from 'markdown-it-task-checkbox'
@@ -83,6 +93,7 @@ import VueEasymde from 'vue-easymde'
 import PaperclipIcon from 'vue-material-design-icons/Paperclip.vue'
 import AttachmentList from './AttachmentList.vue'
 import logger from '../../logger.js'
+import { useAttachmentStore } from '../../stores/attachment.js'
 import { useCardStore } from '../../stores/card.js'
 import { useSettingsStore } from '../../stores/settings.js'
 
@@ -105,6 +116,7 @@ export default {
 		NcActions,
 		NcActionButton,
 		NcModal,
+		NcButton,
 		AttachmentList,
 		PaperclipIcon,
 	},
@@ -131,6 +143,9 @@ export default {
 		return {
 			textAppAvailable: !!window.OCA?.Text?.createCollaborativeEditor,
 			editor: null,
+			imageUploads: markRaw(new Map()),
+			failedImageUploads: [],
+			maxUploadSize: loadState('deck', 'maxUploadSize', -1),
 			disposed: false,
 			keyExitState: 0,
 			descriptionOld: '',
@@ -238,6 +253,135 @@ export default {
 		}),
 
 		...mapActions(useSettingsStore, ['setHasCardSaveError']),
+		...mapActions(useAttachmentStore, ['createAttachment']),
+
+		pasteImages(event) {
+			if (!this.collaborative || !this.canEdit || !this.editor || event.defaultPrevented) {
+				return
+			}
+			const target = event.target
+			if (target?.closest?.('input, textarea')) {
+				return
+			}
+			const images = Array.from(event.clipboardData?.files ?? []).filter((file) => file.type.startsWith('image/'))
+			if (images.length === 0) {
+				return
+			}
+			// Preserve Text's normal handling of tables copied from spreadsheets.
+			const html = event.clipboardData.getData('text/html')
+			const text = event.clipboardData.getData('text/plain')
+			if (/<table[\s>]/i.test(html) || (text.includes('\t') && text.includes('\n'))) {
+				return
+			}
+			// Tiptap attaches the editor instance to its ProseMirror DOM element.
+			// Intercept before Text's image-paste handler starts its file-based upload.
+			const editor = target?.closest?.('.ProseMirror')?.editor
+			event.preventDefault()
+			event.stopPropagation()
+			if (!editor?.isEditable) {
+				showError(t('deck', 'Could not insert the pasted image'))
+				return
+			}
+
+			for (const image of images) {
+				if (this.maxUploadSize > 0 && image.size > this.maxUploadSize) {
+					showError(t('deck', 'Maximum file size of {size} exceeded', { size: formatFileSize(this.maxUploadSize) }))
+					continue
+				}
+				const id = Array.from(crypto.getRandomValues(new Uint32Array(2)), (value) => value.toString(16).padStart(8, '0')).join('')
+				const extension = image.name.match(/\.([a-z0-9]+)$/i)?.[1] ?? image.type.split('/')[1].split('+')[0]
+				const file = new File([image], `Pasted-image-${Date.now()}-${id}.${extension}`, { type: image.type, lastModified: image.lastModified })
+				// A small transparent PNG acts as an image node until Deck finishes uploading.
+				// The unique source identifies the node even if other collaborators move it.
+				const src = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGNgAAIAAAUAAXpeqz8AAAAASUVORK5CYII=#deck-upload-' + id
+				if (!editor.commands.setImage({ src, alt: t('deck', 'Uploading image…') })) {
+					showError(t('deck', 'Could not insert the pasted image'))
+					continue
+				}
+				const selection = editor.state.selection
+				if (!selection.empty) {
+					editor.commands.focus(selection.to)
+				}
+				const upload = markRaw({ src, file, editor, cardId: this.card.id })
+				this.imageUploads.set(src, upload)
+				this.uploadPastedImage(upload)
+			}
+		},
+
+		// Find the placeholder in the current document instead of restoring an old
+		// cursor position, which may have moved due to typing or collaboration.
+		updateImagePlaceholder(upload, attributes) {
+			const { editor, src } = upload
+			if (editor.isDestroyed) {
+				return false
+			}
+			let position = null
+			let image
+			editor.state.doc.descendants((node, pos) => {
+				if (node.type.name === 'image' && node.attrs.src === src) {
+					position = pos
+					image = node
+					return false
+				}
+			})
+			if (position === null) {
+				return false
+			}
+			const transaction = editor.state.tr
+			if (attributes) {
+				transaction.setNodeMarkup(position, undefined, { ...image.attrs, ...attributes })
+			} else {
+				transaction.delete(position, position + image.nodeSize)
+			}
+			editor.view.dispatch(transaction)
+			return true
+		},
+
+		async uploadPastedImage(upload) {
+			const { src, file, cardId } = upload
+			if (upload.uploading || !this.imageUploads.has(src)) {
+				return
+			}
+			upload.uploading = true
+			try {
+				if (this.failedImageUploads.includes(upload)) {
+					this.failedImageUploads = this.failedImageUploads.filter((failed) => failed !== upload)
+					this.updateImagePlaceholder(upload, { alt: t('deck', 'Uploading image…') })
+				}
+				const formData = new FormData()
+				formData.append('cardId', cardId)
+				formData.append('type', 'file')
+				formData.append('file', file)
+				const attachment = upload.attachment ??= await this.createAttachment({ cardId, formData })
+				if (!this.imageUploads.has(src) || this.disposed || this.card.id !== cardId) {
+					return
+				}
+				// Text's resolver treats absolute same-origin URLs as direct images.
+				// The Deck route checks the card permission and serves the original file.
+				const url = generateUrl('/apps/deck/cards/{cardId}/attachment/{type}:{id}', {
+					cardId,
+					type: attachment.type,
+					id: attachment.id,
+				})
+				this.updateImagePlaceholder(upload, { src: new URL(url, window.location.origin).href, alt: file.name })
+				this.imageUploads.delete(src)
+			} catch (error) {
+				logger.error('Error uploading image to card', { error })
+				if (this.imageUploads.has(src) && !this.disposed && this.card.id === cardId) {
+					this.updateImagePlaceholder(upload, { alt: t('deck', 'Image upload failed') })
+					this.failedImageUploads.push(upload)
+				}
+			} finally {
+				upload.uploading = false
+			}
+		},
+
+		dismissImageUpload(upload) {
+			this.updateImagePlaceholder(upload, null)
+			this.imageUploads.delete(upload.src)
+			this.failedImageUploads = this.failedImageUploads.filter((failed) => failed !== upload)
+		},
+
 		async setupEditor() {
 			await this.destroyEditor()
 			if (this.disposed) {
@@ -275,10 +419,23 @@ export default {
 
 		async destroyEditor() {
 			const editor = this.editor
+			let removedPlaceholder = false
+			for (const upload of this.imageUploads.values()) {
+				removedPlaceholder = this.updateImagePlaceholder(upload, null) || removedPlaceholder
+			}
+			this.imageUploads.clear()
+			this.failedImageUploads = []
 			this.editor = null
 			clearTimeout(this.descriptionSaveTimeout)
 			if (!this.collaborative) {
 				await this.saveDescription()
+			}
+			try {
+				if (removedPlaceholder && this.collaborative) {
+					await editor?.save?.()
+				}
+			} catch (error) {
+				logger.error('Error saving description after cancelling image uploads', { error })
 			}
 			try {
 				editor?.destroy()
@@ -475,6 +632,14 @@ h5 {
 		float: inline-end;
 		margin-top: -14px;
 	}
+}
+
+.description__upload-error {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: var(--default-grid-baseline);
+	overflow-wrap: anywhere;
 }
 
 .description__text :deep(.ProseMirror) {

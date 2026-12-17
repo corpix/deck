@@ -33,6 +33,7 @@ export const useAttachmentStore = defineStore('attachment', {
 				this.attachments[cardId].push(attachment)
 			}
 			cardStore.cardIncreaseAttachmentCount(cardId)
+			return attachment
 		},
 		async fetchAttachments(cardId) {
 			const cardStore = useCardStore()

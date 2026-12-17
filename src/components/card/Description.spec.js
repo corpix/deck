@@ -4,11 +4,13 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals'
-import { reactive } from 'vue'
+import { generateUrl } from '@nextcloud/router'
+import { markRaw, reactive } from 'vue'
 import Description from './Description.vue'
 import logger from '../../logger.js'
 
-jest.mock('@nextcloud/dialogs', () => ({ showWarning: jest.fn() }), { virtual: true })
+jest.mock('@nextcloud/dialogs', () => ({ showError: jest.fn(), showWarning: jest.fn() }), { virtual: true })
+jest.mock('@nextcloud/initial-state', () => ({ loadState: jest.fn() }), { virtual: true })
 jest.mock('@nextcloud/files', () => ({ formatFileSize: jest.fn() }), { virtual: true })
 jest.mock('@nextcloud/router', () => ({ generateUrl: jest.fn() }), { virtual: true })
 jest.mock('@nextcloud/vue', () => ({}), { virtual: true })
@@ -17,11 +19,13 @@ jest.mock('vue-easymde', () => ({}))
 jest.mock('vue-material-design-icons/Paperclip.vue', () => ({}))
 jest.mock('./AttachmentList.vue', () => ({}))
 jest.mock('../../logger.js', () => ({ __esModule: true, default: { error: jest.fn() } }))
+jest.mock('../../stores/attachment.js', () => ({}))
 jest.mock('../../stores/card.js', () => ({}))
 jest.mock('../../stores/settings.js', () => ({}))
 
 const originalWindow = global.window
 const originalDocument = global.document
+const originalTranslate = global.t
 
 function context(collaborative = true) {
 	return reactive({
@@ -30,6 +34,12 @@ function context(collaborative = true) {
 		card: { id: 20, description: 'Existing description' },
 		$refs: { editor: {} },
 		editor: null,
+		imageUploads: markRaw(new Map()),
+		failedImageUploads: [],
+		maxUploadSize: -1,
+		createAttachment: jest.fn(),
+		updateImagePlaceholder: Description.methods.updateImagePlaceholder,
+		uploadPastedImage: jest.fn(Description.methods.uploadPastedImage),
 		disposed: false,
 		descriptionSaveTimeout: null,
 		saveDescription: jest.fn().mockResolvedValue(),
@@ -43,7 +53,9 @@ function context(collaborative = true) {
 
 beforeEach(() => {
 	jest.clearAllMocks()
-	global.window = { OCA: { Text: {
+	global.t = (_app, message) => message
+	generateUrl.mockImplementation((path, params) => path.replace(/\{(\w+)\}/g, (_match, key) => params[key]))
+	global.window = { location: { origin: 'https://cloud.example' }, OCA: { Text: {
 		createCollaborativeEditor: jest.fn(),
 		createMarkdownContentEditor: jest.fn(),
 	} } }
@@ -52,6 +64,7 @@ beforeEach(() => {
 afterEach(() => {
 	global.window = originalWindow
 	global.document = originalDocument
+	global.t = originalTranslate
 })
 
 describe('description editor lifecycle', () => {
@@ -166,5 +179,130 @@ describe('description editor lifecycle', () => {
 		await description.destroyEditor()
 		expect(logger.error).toHaveBeenCalledWith('Error destroying text editor', { error })
 		expect(description.editor).toBeNull()
+	})
+})
+
+function imagePasteContext() {
+	const description = context()
+	description.editor = markRaw({ destroy: jest.fn(), save: jest.fn() })
+	const nodes = new Map()
+	const transaction = {
+		setNodeMarkup: jest.fn((position, _type, attrs) => { nodes.get(position).attrs = attrs }),
+		delete: jest.fn((position) => nodes.delete(position)),
+	}
+	const editor = {
+		isEditable: true,
+		state: {
+			selection: { empty: true },
+			doc: { descendants: (callback) => nodes.forEach((node, pos) => callback(node, pos)) },
+			tr: transaction,
+		},
+		view: { dispatch: jest.fn() },
+		commands: {
+			setImage: jest.fn((attrs) => {
+				nodes.set(nodes.size + 1, { type: { name: 'image' }, attrs, nodeSize: 1 })
+				return true
+			}),
+		},
+	}
+	const image = new File(['image'], 'image.png', { type: 'image/png' })
+	const event = {
+		target: { closest: (selector) => selector === '.ProseMirror' ? { editor } : null },
+		clipboardData: { files: [image], getData: () => '' },
+		preventDefault: jest.fn(),
+		stopPropagation: jest.fn(),
+	}
+	return { description, editor, nodes, transaction, event }
+}
+
+describe('image paste in a card description', () => {
+	it('uploads through Deck and replaces the placeholder at its current position', async () => {
+		const { description, editor, nodes, transaction, event } = imagePasteContext()
+		let complete
+		description.createAttachment.mockReturnValue(new Promise((resolve) => {
+			complete = resolve
+		}))
+
+		Description.methods.pasteImages.call(description, event)
+
+		expect(event.preventDefault).toHaveBeenCalledTimes(1)
+		expect(event.stopPropagation).toHaveBeenCalledTimes(1)
+		expect(editor.commands.setImage).toHaveBeenCalledWith({ src: expect.stringMatching(/^data:image\/png/), alt: 'Uploading image…' })
+		const { cardId, formData } = description.createAttachment.mock.calls[0][0]
+		expect(cardId).toBe(20)
+		expect(formData.get('type')).toBe('file')
+		expect(formData.get('file').type).toBe('image/png')
+		expect(await formData.get('file').text()).toBe('image')
+		await description.uploadPastedImage([...description.imageUploads.values()][0])
+		expect(description.createAttachment).toHaveBeenCalledTimes(1)
+
+		// The collaborator moves the image while the upload is pending.
+		nodes.set(42, nodes.get(1))
+		nodes.delete(1)
+		complete({ id: 123, type: 'file' })
+		await description.uploadPastedImage.mock.results[0].value
+
+		expect(transaction.setNodeMarkup).toHaveBeenLastCalledWith(42, undefined, {
+			src: 'https://cloud.example/apps/deck/cards/20/attachment/file:123',
+			alt: expect.stringMatching(/^Pasted-image-.*\.png$/),
+		})
+		expect(description.imageUploads.size).toBe(0)
+	})
+
+	it('leaves normal clipboard text to Text', () => {
+		const { description, event } = imagePasteContext()
+		event.clipboardData.files = []
+		Description.methods.pasteImages.call(description, event)
+		expect(event.preventDefault).not.toHaveBeenCalled()
+		expect(description.createAttachment).not.toHaveBeenCalled()
+	})
+
+	it('leaves spreadsheet pastes to Text', () => {
+		const { description, event } = imagePasteContext()
+		event.clipboardData.getData = (type) => type === 'text/html' ? '<table><tr><td>Cell</td></tr></table>' : ''
+		Description.methods.pasteImages.call(description, event)
+		expect(event.preventDefault).not.toHaveBeenCalled()
+		expect(description.createAttachment).not.toHaveBeenCalled()
+	})
+
+	it('keeps failure attached to the placeholder and retries through Deck', async () => {
+		const { description, nodes, event } = imagePasteContext()
+		description.createAttachment.mockRejectedValueOnce(new Error('Upload failed'))
+		Description.methods.pasteImages.call(description, event)
+		await description.uploadPastedImage.mock.results[0].value
+		expect(nodes.get(1).attrs.alt).toBe('Image upload failed')
+		expect(description.failedImageUploads).toHaveLength(1)
+
+		description.createAttachment.mockResolvedValueOnce({ id: 123, type: 'file' })
+		await description.uploadPastedImage(description.failedImageUploads[0])
+
+		expect(description.failedImageUploads).toHaveLength(0)
+		expect(nodes.get(1).attrs.src).toBe('https://cloud.example/apps/deck/cards/20/attachment/file:123')
+	})
+
+	it('dismisses the failed image and removes its placeholder', async () => {
+		const { description, nodes, event } = imagePasteContext()
+		description.createAttachment.mockRejectedValueOnce(new Error('Upload failed'))
+		Description.methods.pasteImages.call(description, event)
+		await description.uploadPastedImage.mock.results[0].value
+		Description.methods.dismissImageUpload.call(description, description.failedImageUploads[0])
+		expect(description.failedImageUploads).toHaveLength(0)
+		expect(description.imageUploads.size).toBe(0)
+		expect(nodes.size).toBe(0)
+	})
+
+	it('removes a pending placeholder on close without inserting into the next card', async () => {
+		const { description, nodes, event, transaction } = imagePasteContext()
+		let complete
+		description.createAttachment.mockReturnValue(new Promise((resolve) => {
+			complete = resolve
+		}))
+		Description.methods.pasteImages.call(description, event)
+		await Description.beforeUnmount.call(description)
+		expect(nodes.size).toBe(0)
+		description.card = { id: 21 }
+		complete({ id: 123, type: 'file' })
+		await description.uploadPastedImage.mock.results[0].value
+		expect(transaction.setNodeMarkup).not.toHaveBeenCalled()
 	})
 })
